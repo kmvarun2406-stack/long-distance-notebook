@@ -6243,7 +6243,7 @@
   const LOOK_DEFAULT = { night:true, desk:"walnut", paper:"lined", font:"grotesk", hand:true,
     size:"m", density:"cosy", corners:"soft", d3:"full", speed:"normal" };
   const CHAT_DEFAULT = { night:true, desk:"walnut", paper:"lined", font:"grotesk", hand:true,
-    size:"m", density:"cosy", corners:"soft", notes:"bubbles", scene:"sky", word:"us" };
+    size:"m", density:"cosy", corners:"soft", notes:"bubbles", scene:"sky" };
   const GLOBAL_KEYS = ["d3", "speed"];
   const LOOK_OPTS = {
     desk:[["walnut","Walnut"],["oak","Oak"],["slate","Slate"],["cork","Cork"]],
@@ -6457,7 +6457,7 @@
     el("lkHand").classList.toggle("on", L.hand);
     el("lkWordRow").classList.toggle("hidden", !(chat && L.scene === "word"));
     el("lkPhotoRow").classList.toggle("hidden", !(chat && L.scene === "photo"));
-    if(document.activeElement !== el("lkWord")) el("lkWord").value = L.word || "";
+    if(document.activeElement !== el("lkWord")) el("lkWord").value = wordNow;
     Object.keys(LOOK_HOSTS).forEach(k => { if((k !== "notes" && k !== "scene") || chat) lookChips(k); });
     if(!chat){
       el("lookHue").value = String(Math.round(hueOf(load("cad_accent", ACCENTS[0]))));
@@ -6717,7 +6717,7 @@
       }else if(name === "pbg"){
         p = link(name, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}", PBG_FS, ["p"], ["R","G0","G1","GL","GP"]);
       }else if(name === "pts"){
-        p = link(name, PTS_VS, PTS_FS, ["A","B","M","COL"], ["T","K","PU","RO","AS","PX","MODE","C0","C1","C2","TP","TS"]);
+        p = link(name, PTS_VS, PTS_FS, ["A","B","M","COL"], ["T","K","PU","RO","AS","PX","MODE","C0","C1","C2","TP","TS","HD","DR"]);
       }
       return (progs[name] = p);
     }
@@ -6735,7 +6735,7 @@
     const PTS_VS =
       "attribute vec3 A;attribute vec3 B;attribute vec4 M;attribute vec3 COL;" +
       "uniform float T;uniform float K;uniform float PU;uniform vec2 RO;uniform float AS;uniform float PX;uniform float MODE;" +
-      "uniform vec3 C0;uniform vec3 C1;uniform vec3 C2;uniform vec2 TP;uniform float TS;varying vec3 vC;varying float vA;" +
+      "uniform vec3 C0;uniform vec3 C1;uniform vec3 C2;uniform vec2 TP;uniform float TS;uniform float DR;varying vec3 vC;varying float vA;" +
       "vec3 rY(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);}" +
       "vec3 rX(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}" +
       "void main(){float sd=M.x;float g=M.w;" +
@@ -6759,18 +6759,20 @@
       "if(MODE>8.5&&MODE<9.5&&g>.5){p.y=mod(A.y+1.4-T*(.07+.06*fract(sd*7.)),2.8)-1.4;p.x+=sin(T*.5+sd*20.)*.14;p.z+=cos(T*.4+sd*13.)*.1;}" +
       // 10: constellation — the sky twinkles, the stars glow steadily
       "if(MODE>9.5){if(g>.5&&g<1.5)tw=.3+.7*max(0.,sin(T*1.4+sd*60.));else if(g<.5)tw=.85+.15*sin(T*2.+sd*9.);else if(g<2.5)tw=.75;else tw=.3;}" +
-      "p+=.012*vec3(sin(T*.9+sd*40.),cos(T*.8+sd*29.),sin(T*.7+sd*17.));" +
+      "p+=.012*DR*vec3(sin(T*.9+sd*40.),cos(T*.8+sd*29.),sin(T*.7+sd*17.));" +
       "p*=1.+PU*.07*(1.-sd*.5);" +
       "p=rX(rY(p,RO.x),RO.y);" +
       "float z=p.z+3.;vec2 s=p.xy/max(z,.05)*2.5*min(1.,AS*1.15);s.x/=AS;" +
       // a finger on the screen pushes the points aside, like a hand through water
-      "vec2 dd=(s-TP)*vec2(AS,1.);float fo=exp(-dot(dd,dd)*14.)*TS;s+=normalize(dd+vec2(1e-4))*fo*.16/vec2(AS,1.);" +
+      "vec2 dd=(s-TP)*vec2(AS,1.);float fo=exp(-dot(dd,dd)*70.)*TS;s+=normalize(dd+vec2(1e-4))*fo*.06/vec2(AS,1.);" +
       "gl_Position=z<.08?vec4(2.,2.,0.,1.):vec4(s,0.,1.);gl_PointSize=clamp(M.y*PX/max(z,.05),1.,48.);" +
       "vA=clamp((5.6-z)/3.2,0.,1.)*tw*(1.+PU*.5)*smoothstep(.1,.8,z);" +
       "vC=COL.r>=0.?COL:mix(mix(C0,C1,M.z),C2,step(.94,fract(sd*91.)));}";
     const PTS_FS =
-      "precision mediump float;varying vec3 vC;varying float vA;" +
-      "void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d);a=a*a*.55+smoothstep(.2,0.,d)*.85;gl_FragColor=vec4(vC*a*vA,1.);}";
+      "precision mediump float;uniform float HD;varying vec3 vC;varying float vA;" +
+      "void main(){float d=length(gl_PointCoord-.5);float a;" +
+      "if(HD>.5){a=smoothstep(.5,.38,d);gl_FragColor=vec4(vC*a,a);}" +
+      "else{a=smoothstep(.5,0.,d);a=a*a*.55+smoothstep(.2,0.,d)*.85;gl_FragColor=vec4(vC*a*vA,1.);}}";
 
     const rnd = Math.random, TAU = Math.PI * 2;
     // Shapes, each a list of N points in roughly a unit box.
@@ -6971,17 +6973,24 @@
           }
         } return a; },
 
-      // a photo, coloured point by point; brighter parts stand forward
+      // a photo, rebuilt on an even grid: one point per small square of the picture,
+      // each just big enough to touch its neighbours, in the picture's own colours
       photo(N, M, ctx){ const ph = ctx.photo; if(!ph) return SHAPES.heart(N, M, ctx);
         const a = new Float32Array(N * 3), col = ctx.col, ar = ph.w / ph.h;
-        const W = ar >= 1 ? 1.8 : 1.8 * ar, H = W / ar;
+        const AS = cv.width / cv.height, fit = Math.min(1, AS * 1.15);
+        const maxW = 2 * 0.95 * 3 * AS / (2.5 * fit), maxH = 2 * 0.9 * 3 / (2.5 * fit);
+        const W = Math.min(maxW, maxH * ar), H = W / ar;
+        const cols = Math.max(8, Math.round(Math.sqrt(N * ar))), rows = Math.max(8, Math.floor(N / cols)), grid = cols * rows;
+        const pxPerUnit = (cv.height / 2) * 2.5 * fit / 3, PXv = Math.min(cv.width, cv.height) / 150 * (innerWidth < 880 ? 1.5 : 1);
+        const dot = (W / cols) * pxPerUnit * 1.75 * 3 / PXv;
         for(let i = 0; i < N; i++){
-          const x = Math.floor(rnd() * ph.w), y = Math.floor(rnd() * ph.h), o = (y * ph.w + x) * 3;
-          const r = ph.rgb[o] / 255, g = ph.rgb[o + 1] / 255, b = ph.rgb[o + 2] / 255, lum = 0.3 * r + 0.59 * g + 0.11 * b;
-          a[i*3] = (x / ph.w - 0.5) * W + (rnd() - 0.5) * W / ph.w; a[i*3+1] = -(y / ph.h - 0.5) * H + (rnd() - 0.5) * H / ph.h;
-          a[i*3+2] = (lum - 0.5) * 0.3;
-          col[i*3] = Math.min(1, r * 1.15); col[i*3+1] = Math.min(1, g * 1.15); col[i*3+2] = Math.min(1, b * 1.15);
-          M[i*4+1] *= 1.25;
+          const gi = i < grid ? i : Math.floor(rnd() * grid), cx = gi % cols, cy = Math.floor(gi / cols);
+          const u = (cx + 0.5) / cols, v = (cy + 0.5) / rows;
+          const sx = Math.min(ph.w - 1, Math.floor(u * ph.w)), sy = Math.min(ph.h - 1, Math.floor(v * ph.h)), o = (sy * ph.w + sx) * 3;
+          const r = ph.rgb[o] / 255, g = ph.rgb[o + 1] / 255, b = ph.rgb[o + 2] / 255;
+          a[i*3] = (u - 0.5) * W; a[i*3+1] = -(v - 0.5) * H; a[i*3+2] = (0.3 * r + 0.59 * g + 0.11 * b - 0.5) * 0.04;
+          col[i*3] = r; col[i*3+1] = g; col[i*3+2] = b;
+          M[i*4+1] = dot;
         }
         ctx.colUsed = true;
         return a; }
@@ -7042,8 +7051,8 @@
                  bg:[[.1,.02,.08],[.02,.0,.03]], glow:[.22,.04,.12], gp:[0,0], tilt:.05 },
       countdown:{ mode:0, shapes:["countdown","heart"], size:2.0, c0:[1,.62,.4], c1:[1,.85,.6], sway:.25,
                  bg:[[.06,.02,.09],[.01,.0,.03]], glow:[.2,.08,.1], gp:[0,0], tilt:.05 },
-      photo:   { mode:0, shapes:["photo","heart"], size:2.0, c0:[1,.6,.8], c1:[1,.85,.9], sway:.3,
-                 bg:[[.04,.03,.06],[.01,.01,.02]], glow:[.1,.06,.1], gp:[0,0], tilt:.05 }
+      photo:   { mode:0, shapes:["photo","heart"], size:2.0, c0:[1,.6,.8], c1:[1,.85,.9], sway:.02, hd:true,
+                 bg:[[.04,.03,.06],[.01,.01,.02]], glow:[.1,.06,.1], gp:[0,0], tilt:0 }
     };
     const pcache = {};
     // What the personal scenes are made from. Set from outside; nothing here leaves the phone.
@@ -7133,7 +7142,9 @@
       }
       spinTo *= 0.97;
       spin += (spinTo - spin) * 0.08;
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      // pictures are painted (true colours); everything else adds light (a glow)
+      gl.enable(gl.BLEND);
+      if(d.hd) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE);
       gl.useProgram(pts.prog);
       gl.bindBuffer(gl.ARRAY_BUFFER, set.bufs[ia]); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, set.bufs[ib]); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
@@ -7150,6 +7161,8 @@
       gl.uniform1f(u.AS, cv.width / cv.height);
       gl.uniform1f(u.PX, Math.min(cv.width, cv.height) / 150 * (innerWidth < 880 ? 1.5 : 1));
       gl.uniform1f(u.MODE, d.mode);
+      gl.uniform1f(u.HD, d.hd ? 1 : 0);
+      gl.uniform1f(u.DR, d.hd ? 0.15 : 1);          // a picture barely drifts, so it stays sharp
       gl.uniform3fv(u.C0, d.c0); gl.uniform3fv(u.C1, d.c1); gl.uniform3f(u.C2, c[0], c[1], c[2]);
       gl.drawArrays(gl.POINTS, 0, set.count);
       return true;
@@ -7209,7 +7222,10 @@
 
     let sceneT0 = 0;
     function configure(L, mood){
-      if(!cfg || cfg.scene !== (L.scene || "desk")) sceneT0 = performance.now();   // a new scene opens on its own shape
+      if(!cfg || cfg.scene !== (L.scene || "desk")){
+        sceneT0 = performance.now();                       // a new scene opens on its own shape
+        if(gl) Object.keys(pcache).forEach(n => { if(n !== L.scene) dropSet(n); });   // and the last one's points are freed
+      }
       cfg = { desk:L.desk, d3:L.d3, mood, scene:L.scene || "desk", accent:L.accent };
       if(L.d3 === "off" || failed){ stop(); return; }
       if(!gl && !init()){ failed = true; cv.style.display = "none"; document.documentElement.setAttribute("data-gl", "off"); return; }
@@ -7364,7 +7380,7 @@
     if(activeScope() === "chat" && lookState("chat").scene === "countdown") desk.setData({ countdown: countdownText() });
   }, 4000);
 
-  // Photo: shrunk to under 100 px, encrypted with this notebook's key, kept in this browser.
+  // Photo: shrunk to 128 px, encrypted with this notebook's key, kept in this browser.
   const photoBind = () => roomRef + "|photo";
   async function loadPhoto(){
     const blob = (load("cad_photo", {}) || {})[bookKeyOf(roomRef)];
@@ -7379,10 +7395,12 @@
     let bmp = null;
     try{ bmp = await createImageBitmap(file); }
     catch(e){
-      bmp = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(file); }).catch(() => null);
+      const url = URL.createObjectURL(file);
+      bmp = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = url; }).catch(() => null);
+      URL.revokeObjectURL(url);                // the image is in memory now; let the browser drop the link
     }
     if(!bmp || !key){ toast("That picture couldn't be read."); return; }
-    const big = Math.max(bmp.width, bmp.height), sc = 96 / big;
+    const big = Math.max(bmp.width, bmp.height), sc = 128 / big;
     const w = Math.max(8, Math.round(bmp.width * sc)), h = Math.max(8, Math.round(bmp.height * sc));
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     const x = c.getContext("2d"); x.drawImage(bmp, 0, 0, w, h);
@@ -7411,14 +7429,34 @@
     desk.setData({ photo:null });
     toast("Photo removed from this phone.");
   });
-  let wordTimer = null;
+  // Your word: encrypted with this notebook's key and kept in this browser, like the photo,
+  // since it may well be a name.
+  let wordNow = "us", wordTimer = null;
+  const wordBind = () => roomRef + "|word";
+  async function loadWord(){
+    const blob = (load("cad_word", {}) || {})[bookKeyOf(roomRef)];
+    let w = "us";
+    if(blob && key){ const t = await decryptText(key, blob, wordBind()); if(t) w = t; }
+    wordNow = w;
+    desk.setData({ word: w });
+    if(document.activeElement !== el("lkWord")) el("lkWord").value = w;
+  }
+  async function saveWord(w){
+    if(!key || !roomRef) return;
+    const all = load("cad_word", {}) || {};
+    all[bookKeyOf(roomRef)] = await encryptText(key, w, wordBind());
+    store("cad_word", all);
+    wordNow = w;
+    desk.setData({ word: w || "us" });
+  }
   el("lkWord").addEventListener("input", () => {
     clearTimeout(wordTimer);
-    wordTimer = setTimeout(() => setLook({ word: el("lkWord").value.trim().slice(0, 24) }), 300);
+    wordTimer = setTimeout(() => saveWord(el("lkWord").value.trim().slice(0, 24)), 300);
   });
 
   function feedScene(L){
-    desk.setData({ word: L.word || "us", stars: starsToday() });
+    desk.setData({ stars: starsToday() });
+    loadWord();
     if(L.scene === "countdown") desk.setData({ countdown: countdownText() });
     if(L.scene === "photo") loadPhoto();
   }
