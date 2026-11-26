@@ -860,6 +860,41 @@
   .verdict{font-size:.97rem; line-height:1.5; margin:4px 0 14px;}
   .verdict b{color:var(--c-accent);}
 
+  /* ---- games: sub-tabs, score, board, cards ---- */
+  #u-gamenav{margin:-4px 0 14px;}
+  .gscore{display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:2px 0 8px;
+          font-size:.9rem; color:color-mix(in oklab, var(--c-text) 75%, var(--c-panel));}
+  .gscore b{font-weight:600; font-size:.78rem; color:var(--c-dim);}
+  .gscore span{font-variant-numeric:tabular-nums;}
+  .ttt{display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; width:min(100%, 300px); margin:6px auto 16px;
+       perspective:700px;}
+  .tcell{
+    aspect-ratio:1; border-radius:12px; border:1px solid var(--c-rule);
+    background:var(--c-raise); color:var(--c-text);
+    font:700 2.6rem/1 var(--hand), var(--ui), cursive;
+    box-shadow:inset 0 -3px 0 rgba(0,0,0,.25), 0 6px 12px -8px rgba(0,0,0,.6);
+    transition:transform calc(.16s * var(--spd)) var(--ease-out), background .2s;
+  }
+  .tcell:not(:disabled):active{transform:scale(.94);}
+  @media (hover:hover) and (pointer:fine){ .tcell:not(:disabled):hover{transform:translateY(-2px) rotateX(6deg);} }
+  .tcell:disabled{cursor:default;}
+  .tcell.x{color:var(--c-accent);}
+  .tcell.o{color:color-mix(in oklab, var(--c-text) 85%, var(--c-panel));}
+  .tcell.win{background:color-mix(in oklab, var(--c-accent) 22%, var(--c-raise)); border-color:var(--c-accent);}
+  .ttt.over .tcell:not(.win){opacity:.55;}
+  .playcard{
+    position:relative; min-height:150px; margin:6px 0 14px; padding:20px 18px; border-radius:16px;
+    display:flex; flex-direction:column; justify-content:center; gap:8px;
+    background:linear-gradient(160deg, color-mix(in oklab, var(--c-accent) 20%, var(--c-raise)), var(--c-raise));
+    border:1px solid color-mix(in oklab, var(--c-accent) 40%, transparent);
+    box-shadow:0 18px 30px -18px rgba(0,0,0,.7);
+  }
+  .playcard.empty{background:var(--c-raise); border-style:dashed; border-color:var(--c-rule);}
+  .playcard b{font-size:.78rem; font-weight:650; color:var(--c-accent);}
+  .playcard p{margin:0; font-size:1.1rem; line-height:1.45; white-space:pre-line;}
+  .playcard.empty p{font-size:.92rem; color:color-mix(in oklab, var(--c-text) 62%, var(--c-panel));}
+  html[data-hand="on"] .playcard:not(.empty) p{font-family:var(--hand), var(--ui), cursive; font-size:1.55rem; line-height:1.25;}
+
   /* ---------------- the conversation ---------------- */
   #log{
     flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
@@ -892,6 +927,25 @@
   html[data-notes="ink"] .bubble{background:none !important; border:none; box-shadow:none; padding:4px 2px; border-radius:0; max-width:88%;}
   html[data-notes="ink"] .mine .bubble{color:var(--c-accent); text-align:right;}
   html[data-notes="ink"] .theirs .bubble{color:var(--c-text);}
+  /* Ink on the lined notebook page: every row is a whole number of 32px lines,
+     and the words sit on the rule the way handwriting does. */
+  html[data-notes="ink"][data-paper="lined"][data-scene="desk"] #log{padding-top:0; padding-bottom:32px;}
+  html[data-notes="ink"][data-paper="lined"][data-scene="desk"] .brow{
+    margin:0; flex-direction:row; flex-wrap:wrap; align-items:flex-start; column-gap:10px;
+  }
+  html[data-notes="ink"][data-paper="lined"][data-scene="desk"] .brow.mine{flex-direction:row-reverse;}
+  html[data-notes="ink"][data-paper="lined"][data-scene="desk"] .brow.gap{margin-top:32px;}
+  html[data-notes="ink"][data-paper="lined"][data-scene="desk"] .bubble,
+  html[data-notes="ink"][data-paper="lined"][data-scene="desk"] .bmeta,
+  html[data-notes="ink"][data-paper="lined"][data-scene="desk"] .quote{
+    line-height:32px; padding-top:0; padding-bottom:0; margin-top:0; margin-bottom:0;
+    position:relative; top:5px;                 /* down onto the rule */
+  }
+  html[data-notes="ink"][data-paper="lined"][data-scene="desk"] .quote{
+    flex:0 0 100%; max-width:100%; height:32px; background:none; border-radius:0;
+  }
+  html[data-notes="ink"][data-paper="lined"][data-scene="desk"] .bmeta{height:32px; flex:0 0 auto;}
+  html[data-notes="ink"][data-paper="lined"][data-scene="desk"] .shot{margin:16px 0;}
   .bmeta{font-size:.7rem; color:var(--c-dim); margin:3px 6px 0; display:flex; gap:7px; align-items:center;}
   .bmeta b{font-weight:550; color:var(--c-accent);}
   .heart{
@@ -1407,11 +1461,16 @@
     <h3 id="usTitle">Today</h3>
     <div class="ustabs">
       <button class="utab on" data-ut="today">Today</button>
-      <button class="utab" data-ut="game">Game</button>
+      <button class="utab" data-ut="game">Games</button>
+      <button class="utab" data-ut="cards">Cards</button>
       <button class="utab" data-ut="dates">Us</button>
     </div>
     <div id="u-today"></div>
+    <div id="u-gamenav" class="optrow hidden" role="tablist" aria-label="Games"></div>
     <div id="u-game" class="hidden"></div>
+    <div id="u-ttt" class="hidden"></div>
+    <div id="u-quiz" class="hidden"></div>
+    <div id="u-cards" class="hidden"></div>
     <div id="u-dates" class="hidden"></div>
     <div class="danger" style="margin-top:18px;">
       <button class="btn go" id="usDone" style="flex:1;">Done</button>
@@ -1585,7 +1644,7 @@
     </div>
     <div class="grp hidden" id="lkChatGrp">
       <div class="gt">Background</div>
-      <div class="gn">What the notes float over. Notebook desk is the plain page on the desk.</div>
+      <div class="gn">What the notes sit on. Notebook is the plain notebook page; the others are animated.</div>
       <div class="optrow" id="lkScene"></div>
       <div class="gt">Notes</div>
       <div class="gn">How notes sit on the page.</div>
@@ -3448,7 +3507,47 @@
     "What do you wish your parents understood about you?",
     "What is a memory of us you go back to when it is a bad day?",
     "What would you change about how we are doing this right now?",
-    "What is something you want me to ask you more often?"
+    "What is something you want me to ask you more often?",
+    "What is a song that makes you think of us, and why?",
+    "When did you last feel really proud of yourself?",
+    "What is one thing you have never told anyone but would tell me?",
+    "Which of my habits secretly makes you smile?",
+    "What would our perfect lazy Sunday look like?",
+    "What is a fear you have that you have never said out loud?",
+    "What did you want to be when you were ten?",
+    "Which memory of us do you replay the most?",
+    "What is something you are looking forward to this month?",
+    "If we could live anywhere for a year, where would you pick?",
+    "What is the kindest thing a stranger has ever done for you?",
+    "What is one thing you want us to try together for the first time?",
+    "When do you feel most like yourself?",
+    "What does a good day look like for you right now?",
+    "What is something about you that you wish more people knew?",
+    "What is your favourite thing about the way I love you?",
+    "What would you put in a time capsule for us to open in ten years?",
+    "Which small moment from today would you like to share with me?",
+    "What is a dream you have quietly let go of?",
+    "What is the best advice anyone has ever given you?",
+    "What do you miss most about being a child?",
+    "When was the last time you laughed until it hurt?",
+    "What is one thing I could do this week to make your days easier?",
+    "What is your idea of a perfect date when we are together again?",
+    "What has changed most about you since we met?",
+    "What is something you are still learning to forgive yourself for?",
+    "Which place would you love to show me first?",
+    "What do you think we are really good at as a couple?",
+    "What is a tiny luxury that always makes your day better?",
+    "What is a question you have always wanted to ask me?",
+    "What made you sure about us?",
+    "Which of your friends do you want me to know better, and why?",
+    "What is something you want to get better at this year?",
+    "How do you like to be comforted when you are sad?",
+    "What is the first thing you notice when you see me?",
+    "What tradition would you like us to start?",
+    "What is something you are grateful for today?",
+    "Which film or show would you want us to watch together next?",
+    "What is a goal you want me to cheer you on for?",
+    "What is the most romantic thing you can imagine that costs nothing?"
   ];
 
   const WYR = [
@@ -3471,7 +3570,37 @@
     ["Win an argument but stay annoyed", "Lose an argument but feel fine"],
     ["Live without the internet for a year", "Live without leaving your city for a year"],
     ["Be the funniest person in the room", "Be the kindest person in the room"],
-    ["Have a job you love for low pay", "Have a job you tolerate for a lot"]
+    ["Have a job you love for low pay", "Have a job you tolerate for a lot"],
+    ["Get a letter from me every week", "Get a surprise visit once a year"],
+    ["Cook dinner together every night", "Go out for dinner every night"],
+    ["Live in a tiny flat in the city", "Live in a big house in the countryside"],
+    ["Go on a beach holiday", "Go on a mountain holiday"],
+    ["Always be a little too warm", "Always be a little too cold"],
+    ["Have a pet dog", "Have a pet cat"],
+    ["Watch the sunrise together", "Watch the sunset together"],
+    ["Have breakfast for every meal", "Have dessert for every meal"],
+    ["Know the ending of every film", "Never be able to finish a film"],
+    ["Hear my voice whenever you want", "See my face whenever you want"],
+    ["Be stuck in a lift with me for a day", "Be stuck on an island with me for a week"],
+    ["Plan every trip in detail", "Never plan anything at all"],
+    ["Have a song written about you", "Have a book written about you"],
+    ["Slow dance in the kitchen", "Sing loudly in the car"],
+    ["Get every text answered instantly", "Get one long call every night"],
+    ["Live by the sea", "Live by a forest"],
+    ["Only eat spicy food", "Never eat spicy food again"],
+    ["Be a famous singer", "Be a famous chef"],
+    ["Rewatch our first date", "Fast forward to our next one"],
+    ["Have a big wedding", "Have a tiny secret wedding"],
+    ["Always lose at board games", "Never be allowed to play them"],
+    ["Wake up early and feel great", "Sleep late and feel great"],
+    ["Have rainy days off", "Have sunny days off"],
+    ["Have a cosy night in", "Have a big night out"],
+    ["Get flowers for no reason", "Get a handwritten note for no reason"],
+    ["Teleport to me once a week", "Talk to me any time for free, for ever"],
+    ["Travel the world in a camper van", "Travel the world on trains"],
+    ["Share every dessert", "Get your own every time"],
+    ["Be able to fly", "Be able to breathe underwater"],
+    ["Live in the year 1990", "Live in the year 2090"]
   ];
 
   function dailyPick(list){
@@ -4110,11 +4239,415 @@
   }
 
   function paintUs(){
+    // Games has three inside it; the sub-tab decides which one is drawn.
+    const inGames = usTab === "game";
+    el("u-gamenav").classList.toggle("hidden", !inGames);
+    el("u-game").classList.toggle("hidden", !(inGames && gameSub === "ttl"));
+    el("u-ttt").classList.toggle("hidden", !(inGames && gameSub === "ttt"));
+    el("u-quiz").classList.toggle("hidden", !(inGames && gameSub === "quiz"));
+    if(inGames) paintGameNav();
     if(usTab === "today") paintToday();
-    else if(usTab === "game") paintGame();
+    else if(inGames) (gameSub === "ttt" ? paintTTT : gameSub === "quiz" ? paintQuiz : paintGame)();
+    else if(usTab === "cards") paintCards();
     else paintDates();
     el("usTitle").textContent = usTab === "today" ? "Today"
-      : usTab === "game" ? "Two truths and a lie" : "Us";
+      : inGames ? (gameSub === "ttt" ? "Tic-tac-toe" : gameSub === "quiz" ? "How well do you know me" : "Two truths and a lie")
+      : usTab === "cards" ? "Cards" : "Us";
+  }
+
+  // ===========================================================================
+  //  More games. Card games send their card as an ordinary note, so they touch
+  //  nothing new in the database. The two board games keep their state, encrypted,
+  //  in one field of the extras document: gm.x (tic-tac-toe) and gm.k (quiz).
+  // ===========================================================================
+
+  let gameSub = "ttl";
+  const GAME_SUBS = [["ttl","Two truths"],["ttt","Tic-tac-toe"],["quiz","Know me"]];
+
+  function paintGameNav(){
+    const host = el("u-gamenav");
+    host.innerHTML = "";
+    for(const [id, label] of GAME_SUBS){
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (gameSub === id ? " on" : "");
+      b.textContent = label;
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", gameSub === id ? "true" : "false");
+      b.addEventListener("click", () => { gameSub = id; paintUs(); });
+      host.appendChild(b);
+    }
+  }
+
+  // ---- shared state for the board games ----
+  const gmBind = () => roomRef + "|gm";
+  function gmRead(field){
+    const blob = extras.gm && extras.gm[field];
+    if(!blob) return null;
+    const raw = decShared(blob, gmBind());
+    if(raw === "…") return "…";
+    try{ const v = JSON.parse(raw); return v && typeof v === "object" ? v : null; }catch(e){ return null; }
+  }
+  async function gmWrite(field, state){
+    if(!key || !extrasRef){ toast("The chat closed. Open it and try again."); return false; }
+    try{
+      const blob = await encryptText(key, JSON.stringify(state), gmBind());
+      await setDoc(extrasRef, { gm: { [field]: blob } }, { merge:true });
+      return true;
+    }catch(e){
+      toast("That didn't save. The notebook may need its rules update.");
+      console.error("[games] write failed:", e);
+      return false;
+    }
+  }
+  const node = (tag, cls, text) => { const n = document.createElement(tag); if(cls) n.className = cls; if(text != null) n.textContent = text; return n; };
+  const btn = (cls, text, fn) => { const b = node("button", cls, text); b.type = "button"; b.addEventListener("click", fn); return b; };
+
+  // ---- tic-tac-toe ----
+  const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  function tttResult(b){
+    for(const l of LINES){
+      const [a, c, d] = l;
+      if(b[a] !== " " && b[a] === b[c] && b[a] === b[d]) return { w:b[a], line:l };
+    }
+    return b.includes(" ") ? null : { w:"draw", line:[] };
+  }
+  let tttBusy = false;
+  const freshBoard = (prev) => ({
+    b:" ".repeat(9), px: prev ? prev.px : me,
+    r: prev ? (prev.r || 1) + 1 : 1,
+    turn: prev ? ((prev.r || 1) % 2 === 1 ? "o" : "x") : "x",   // who opens alternates each round
+    w:"", line:[], s: prev ? { ...(prev.s || {}) } : {}
+  });
+
+  function paintTTT(){
+    const host = el("u-ttt");
+    host.innerHTML = "";
+    const st = gmRead("x");
+    if(st === "…"){ host.appendChild(node("div", "waiting", "Opening…")); return; }
+    if(!st || typeof st.b !== "string" || st.b.length !== 9){
+      host.appendChild(node("div", "prompt", "Three in a row wins. You start as X and she plays O."));
+      host.appendChild(btn("btn go", "Start a game", async (e) => {
+        if(tttBusy) return; tttBusy = true; e.currentTarget.disabled = true;
+        await gmWrite("x", freshBoard(null)); tttBusy = false;
+      }));
+      return;
+    }
+    const mine = st.px === me ? "x" : "o";
+    const myTurn = !st.w && st.turn === mine;
+    const s = st.s || {};
+    const myWins = s[me] || 0;
+    const herWins = Object.keys(s).filter(k => k !== me).reduce((n, k) => n + (s[k] || 0), 0);
+
+    const score = node("div", "gscore");
+    score.appendChild(node("span", "", "You " + myWins));
+    score.appendChild(node("b", "", "Round " + (st.r || 1)));
+    score.appendChild(node("span", "", "Her " + herWins));
+    host.appendChild(score);
+
+    const say = st.w === "draw" ? "A draw. Nobody gets the point."
+      : st.w ? (st.w === mine ? "You won this round." : "She won this round.")
+      : myTurn ? "Your turn. You are " + mine.toUpperCase() + "."
+      : "Her turn. Her move shows here the moment she plays.";
+    host.appendChild(node("div", "verdict", say));
+
+    const board = node("div", "ttt" + (st.w ? " over" : ""));
+    for(let i = 0; i < 9; i++){
+      const c = st.b[i];
+      const cell = node("button", "tcell" + (c !== " " ? " " + c : "") + ((st.line || []).includes(i) ? " win" : ""), c === " " ? "" : c.toUpperCase());
+      cell.type = "button";
+      cell.setAttribute("aria-label", "Square " + (i + 1) + (c === " " ? ", empty" : ", " + c.toUpperCase()));
+      cell.disabled = !myTurn || c !== " ";
+      cell.addEventListener("click", async () => {
+        if(tttBusy || !myTurn || st.b[i] !== " ") return;
+        tttBusy = true;
+        cell.textContent = mine.toUpperCase(); cell.classList.add(mine);
+        board.querySelectorAll(".tcell").forEach(x => { x.disabled = true; });
+        const b = st.b.slice(0, i) + mine + st.b.slice(i + 1);
+        const res = tttResult(b);
+        const next = { ...st, b, turn: mine === "x" ? "o" : "x", w: res ? res.w : "", line: res ? res.line : [], s:{ ...s } };
+        if(res && res.w === mine) next.s[me] = myWins + 1;
+        await gmWrite("x", next);
+        tttBusy = false;
+      });
+      board.appendChild(cell);
+    }
+    host.appendChild(board);
+
+    const row = node("div", "sheetbtns");
+    if(st.w) row.appendChild(btn("btn go", "Play again", async () => {
+      if(tttBusy) return; tttBusy = true; await gmWrite("x", freshBoard(st)); tttBusy = false;
+    }));
+    row.appendChild(btn("btn quiet", "Reset the score", async (e) => {
+      armOnce(e.currentTarget, "Tap again to reset", async () => { await gmWrite("x", { ...freshBoard(null), px: st.px }); });
+    }));
+    host.appendChild(row);
+  }
+
+  // ---- how well do you know me ----
+  const QUIZ_IDEAS = [
+    "What is my comfort food?", "Where would I go on a dream holiday?", "What is my biggest pet peeve?",
+    "What was my favourite subject at school?", "What do I order at a café?", "Which season do I love most?",
+    "What is my go-to karaoke song?", "What am I most afraid of?", "What would I buy first if I won the lottery?",
+    "Which film can I watch again and again?", "What time do I really fall asleep?", "What is my favourite colour?",
+    "Which of my friends do I talk to most?", "What is my hidden talent?", "What did I want to be as a kid?",
+    "What is my favourite way to spend a Sunday?", "Which dessert can I never say no to?",
+    "What is the first thing I do in the morning?", "Which country do I want to visit most?", "What makes me laugh the hardest?"
+  ];
+  let quizDraft = { q:"", a:["","","",""], c:0 }, quizComposing = false, quizBusy = false;
+
+  function quizWriter(host, prevScores, back){
+    host.appendChild(node("div", "prompt", "Ask something about you. Give four answers and mark the right one."));
+    const q = document.createElement("input");
+    q.type = "text"; q.placeholder = "Your question"; q.value = quizDraft.q; q.maxLength = 160;
+    q.style.marginBottom = "9px";
+    q.addEventListener("input", () => { quizDraft.q = q.value; });
+    host.appendChild(q);
+    host.appendChild(btn("btn quiet", "Give me an idea", () => {
+      quizDraft.q = QUIZ_IDEAS[Math.floor(Math.random() * QUIZ_IDEAS.length)];
+      paintUs();
+    }));
+    for(let i = 0; i < 4; i++){
+      const a = document.createElement("input");
+      a.type = "text"; a.placeholder = "Answer " + (i + 1); a.value = quizDraft.a[i]; a.maxLength = 80;
+      a.style.margin = "9px 0 0";
+      a.addEventListener("input", () => { quizDraft.a[i] = a.value; });
+      host.appendChild(a);
+    }
+    const row = node("div", "optrow");
+    row.style.marginTop = "12px";
+    row.appendChild(node("span", "lbl", "Which one is right"));
+    [0,1,2,3].forEach(i => {
+      const c = btn("chip" + (quizDraft.c === i ? " on" : ""), String(i + 1), () => { quizDraft.c = i; paintUs(); });
+      row.appendChild(c);
+    });
+    host.appendChild(row);
+    const go = btn("btn go", "Send it to her", async () => {
+      if(quizBusy) return;
+      const qq = quizDraft.q.trim(), aa = quizDraft.a.map(x => x.trim());
+      if(!qq || aa.some(x => !x)){ toast("The question and all four answers, please."); return; }
+      quizBusy = true; go.disabled = true; go.textContent = "Saving…";
+      const ok = await gmWrite("k", { by: me, q: qq, a: aa, c: quizDraft.c, g: null, s: prevScores || {} });
+      quizBusy = false;
+      if(ok){ quizDraft = { q:"", a:["","","",""], c:0 }; quizComposing = false; document.activeElement && document.activeElement.blur(); }
+      paintUs();
+    });
+    host.appendChild(go);
+    if(back) host.appendChild(btn("btn quiet", "Back to the last question", () => { quizComposing = false; paintUs(); }));
+  }
+
+  function paintQuiz(){
+    const host = el("u-quiz");
+    host.innerHTML = "";
+    const st = gmRead("k");
+    if(st === "…"){ host.appendChild(node("div", "waiting", "Opening…")); return; }
+    const valid = st && typeof st.q === "string" && Array.isArray(st.a) && st.a.length === 4;
+    if(quizComposing || !valid){ quizWriter(host, valid ? st.s : {}, valid); return; }
+
+    const mineQ = st.by === me;
+    const s = st.s || {};
+    const mineScore = s[me] || { r:0, t:0 };
+    const herKey = Object.keys(s).find(k => k !== me);
+    const herScore = herKey ? s[herKey] : { r:0, t:0 };
+    const score = node("div", "gscore");
+    score.appendChild(node("span", "", "You " + mineScore.r + "/" + mineScore.t));
+    score.appendChild(node("b", "", "right answers"));
+    score.appendChild(node("span", "", "Her " + herScore.r + "/" + herScore.t));
+    host.appendChild(score);
+
+    host.appendChild(node("div", "prompt", st.q));
+    const guessed = typeof st.g === "number";
+    st.a.forEach((text, i) => {
+      const b = node("button", "pickbtn" + ((mineQ || guessed) && i === st.c ? " chosen" : "") + (guessed && st.g === i && i !== st.c ? " other" : ""), text);
+      b.type = "button";
+      if(!mineQ && !guessed){
+        b.addEventListener("click", async () => {
+          if(quizBusy) return; quizBusy = true;
+          b.classList.add("chosen");
+          const ns = { ...s, [me]: { r: mineScore.r + (i === st.c ? 1 : 0), t: mineScore.t + 1 } };
+          await gmWrite("k", { ...st, g: i, s: ns });
+          quizBusy = false;
+        });
+      }
+      host.appendChild(b);
+    });
+    const v = node("div", "verdict");
+    v.textContent = mineQ
+      ? (guessed ? (st.g === st.c ? "She knew it." : "She guessed " + (st.g + 1) + ". Not quite.") : "Waiting for her to guess.")
+      : (guessed ? (st.g === st.c ? "Right. You know her well." : "Not that one. It was " + (st.c + 1) + ".") : "Pick the answer you think is hers.");
+    host.appendChild(v);
+    host.appendChild(btn("btn", "Ask a new question", () => { quizComposing = true; paintUs(); }));
+  }
+
+  // ---- card games: the card goes into the chat as a normal note ----
+  const DECKS = {
+    truth:{
+      sweet:["What was your first impression of me?","What is your favourite photo of us?","When did you first realise you liked me?",
+        "What is something I do that always makes you smile?","What is your favourite memory of us so far?",
+        "Which of my messages did you read more than once?","What is the sweetest thing I have ever done for you?",
+        "What do you think about right before you fall asleep?","When do you miss me the most?",
+        "What nickname for me have you thought of but never used?","What do you love most about my laugh?",
+        "What is one thing you have never thanked me for?"],
+      flirty:["When did you first want to kiss me?","Which outfit of mine do you like best?",
+        "What is the most attractive thing about me that I do not know about?","Where would you take me on a surprise date?",
+        "What do you daydream about when you miss me?","What have you wanted to say to me but held back?",
+        "Which of my features could you look at all day?","What is your favourite way to be held?",
+        "What song would you slow dance to with me?","What is the first thing you want to do when we are together?",
+        "What did you think the first time we held hands?","Which text of mine made you blush?"],
+      silly:["What is the weirdest food combination you secretly love?","What is your most irrational fear?",
+        "If you were an animal, which one would you be?","What is the silliest thing you have ever cried at?",
+        "Which song do you know every word to but would never admit it?","What is the strangest dream you have had about me?",
+        "What would your superhero name be?","Which cartoon character would you date?","What is the worst haircut you have ever had?",
+        "What is your most useless talent?","What do you do when nobody is watching?","What is the last thing you googled?"]
+    },
+    dare:{
+      sweet:["Send me a photo of the view from where you are right now.","Write me a three-line poem about us.",
+        "Tell me five things you like about me, right now.","Send me a photo of something that reminds you of me.",
+        "Describe our next date in detail.","Send me the last song you listened to and tell me why.",
+        "Write a short note to us, one year from today.","Tell me a moment today you wished I was there.",
+        "Send me a selfie with your sleepiest face.","Give me a new nickname and explain it."],
+      flirty:["Send me a selfie with your best smile.","Tell me the first thing you would do if I walked in right now.",
+        "Tell me your favourite thing about my voice.","Write the opening line of a love letter to me.",
+        "Send me a photo of your outfit today.","Tell me what you would whisper to me if I were next to you.",
+        "Describe your perfect evening with me in three sentences.","Send a selfie with something I gave you.",
+        "Tell me the most romantic thing you can think of, in one line.","Rate my last selfie out of ten and explain."],
+      silly:["Send me a selfie making your silliest face.","Text me only in emojis for the next five messages.",
+        "Describe your day as if it were a film trailer.","Send a photo of the strangest thing within arm's reach.",
+        "Write a haiku about your last meal.","Speak only in questions for the next three messages.",
+        "Send a photo doing your best impression of me.","Invent a new word and tell me what it means.",
+        "Describe me using only food.","Send a photo of your shoes and tell me their life story."]
+    },
+    never:["stalked an ex online","fallen asleep on a video call","sung in the shower at full volume",
+      "pretended to be busy to avoid someone","cried at a cartoon","re-read our old messages","sent a text to the wrong person",
+      "practised a conversation in the mirror","googled myself","had a crush on a teacher","skipped a class to sleep",
+      "worn the same clothes two days in a row","set off the smoke alarm while cooking","dreamed about you",
+      "faked being sick to stay home","gone a whole day without my phone","danced alone in my room",
+      "kept a secret from my best friend","pretended to understand something in class","taken a screenshot of our chat",
+      "forgotten someone's name right after hearing it","fallen over in public","eaten a whole pizza by myself",
+      "regretted a haircut","written your name in my notebook","stayed up all night talking to someone",
+      "laughed so hard I cried in class","eaten something off the floor","said I love you first","lied about my age"],
+    deep:{
+      light:["What is something small that made you happy this week?","What is your favourite way to relax?",
+        "What is a place that feels like home to you?","Which song have you had on repeat lately?",
+        "What is one habit you are proud of?","What was the best part of your childhood?",
+        "Who has taught you the most about life?","What is your favourite smell, and what does it remind you of?",
+        "What is something you are curious about right now?","What is a book or film that changed how you think?",
+        "What does your ideal morning look like?","What is a compliment you still remember?"],
+      deeper:["What is something you are still trying to figure out about yourself?","When do you feel most loved?",
+        "What is a fear that holds you back?","What does a good relationship mean to you?",
+        "What is something you wish your parents had told you?","When did you last feel truly understood?",
+        "What do you need from me when you are stressed?","What part of yourself do you hide from most people?",
+        "What are you most proud of, that nobody congratulated you for?","How has distance changed the way you love?",
+        "What is a mistake that taught you something important?","What does home mean to you now?"],
+      deepest:["What is something you have never forgiven yourself for?","What do you think we will be like in ten years?",
+        "When did you feel most alone, and what got you through it?","What do you want to be remembered for?",
+        "What is a dream you are afraid to say out loud?","What scares you most about the future?",
+        "What is something you want to heal in yourself?","How do you know when you can trust someone?",
+        "What do you think is the hardest part of loving me?","What would you want to know about me if I could tell you anything?",
+        "What makes life feel meaningful to you?","What promise would you want us to keep, no matter what?"]
+    },
+    tot:[["Tea","Coffee"],["Beach","Mountains"],["Sunrise","Sunset"],["Cats","Dogs"],["Texts","Calls"],["Sweet","Savoury"],
+      ["Night owl","Early bird"],["City","Countryside"],["Books","Films"],["Pizza","Burgers"],["Summer","Winter"],["Stay in","Go out"],
+      ["Rain","Snow"],["Chocolate","Vanilla"],["Hugs","Kisses"],["Plan it","Wing it"],["Music","Podcasts"],["Ice cream","Cake"],
+      ["Road trip","Flight"],["Comedy","Horror"],["Breakfast","Dinner"],["Stars","Moon"],["Flowers","Chocolates"],["Hoodie","Jacket"],
+      ["Window seat","Aisle seat"],["Netflix","YouTube"],["Spicy","Mild"],["Morning walk","Evening walk"],["Photos","Videos"],["Pasta","Rice"],
+      ["Theme park","Museum"],["Candles","Fairy lights"],["Big party","Small dinner"],["Old songs","New songs"],["Handwritten letter","Voice note"],
+      ["Shower","Bath"],["Fries","Onion rings"],["Sneakers","Sandals"],["Cooking","Ordering in"],["Ocean","Lake"],["Lazy day","Adventure day"],
+      ["Pancakes","Waffles"],["Slow songs","Dance songs"],["Strawberries","Mangoes"],["Forehead kiss","Hand hold"],["Sleep in","Sunrise date"],
+      ["Matching outfits","Matching rings"],["Surprises","Plans"],["Cuddles","Long talks"],["Sea view","City lights"]]
+  };
+  const CARD_TYPES = [["td","Truth or Dare"],["never","Never have I ever"],["deep","Deep talk"],["tot","This or that"]];
+  let cardDeck = "td", cardFlavor = "sweet", cardLevel = "light", cardNow = null, cardBusy = false;
+  const cardSeen = new Set();
+
+  // A random card not drawn yet this session; once a deck runs out it starts over.
+  function drawFrom(list, tag){
+    const fresh = list.filter(x => !cardSeen.has(tag + "|" + x));
+    const pool = fresh.length ? fresh : list;
+    if(!fresh.length) list.forEach(x => cardSeen.delete(tag + "|" + x));
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    cardSeen.add(tag + "|" + pick);
+    return pick;
+  }
+  function draw(kind){
+    if(kind === "truth") cardNow = { head:"Truth", text: drawFrom(DECKS.truth[cardFlavor], "t" + cardFlavor), send:"🫣 Truth: " };
+    else if(kind === "dare") cardNow = { head:"Dare", text: drawFrom(DECKS.dare[cardFlavor], "d" + cardFlavor), send:"🔥 Dare: " };
+    else if(kind === "never") cardNow = { head:"Never have I ever", text: "Never have I ever " + drawFrom(DECKS.never, "n") + ".", send:"🙊 " };
+    else if(kind === "deep") cardNow = { head:"Deep talk", text: drawFrom(DECKS.deep[cardLevel], "p" + cardLevel), send:"💭 " };
+    else {
+      const five = [];
+      for(let i = 0; i < 5; i++){ const p = drawFrom(DECKS.tot.map(x => x.join(" or ")), "o"); if(!five.includes(p)) five.push(p); else i--; }
+      cardNow = { head:"This or that", text: five.map((p, i) => (i + 1) + ". " + p).join("\n"), send:"⚖️ This or that\n" };
+    }
+    cardNow.fresh = true;
+    paintUs();
+  }
+
+  async function sendCard(){
+    if(!cardNow || cardBusy || !key) return;
+    cardBusy = true;
+    const box = el("input"), draft = box.value, text = cardNow.send + cardNow.text;
+    box.value = text;
+    await send();
+    const failed = box.value === text;
+    box.value = draft;                   // whatever you were writing comes back
+    cardBusy = false;
+    if(failed){ toast("That card didn't send. Check the connection."); return; }
+    toast("Sent.");
+    cardNow = null;
+    paintUs();
+  }
+
+  function paintCards(){
+    const host = el("u-cards");
+    host.innerHTML = "";
+    const types = node("div", "optrow");
+    for(const [id, label] of CARD_TYPES){
+      types.appendChild(btn("chip" + (cardDeck === id ? " on" : ""), label, () => { cardDeck = id; cardNow = null; paintUs(); }));
+    }
+    host.appendChild(types);
+    if(cardDeck === "td"){
+      const fl = node("div", "optrow");
+      for(const [id, label] of [["sweet","Sweet"],["flirty","Flirty"],["silly","Silly"]]){
+        fl.appendChild(btn("chip" + (cardFlavor === id ? " on" : ""), label, () => { cardFlavor = id; paintUs(); }));
+      }
+      host.appendChild(fl);
+    }else if(cardDeck === "deep"){
+      const lv = node("div", "optrow");
+      for(const [id, label] of [["light","Light"],["deeper","Deeper"],["deepest","Deepest"]]){
+        lv.appendChild(btn("chip" + (cardLevel === id ? " on" : ""), label, () => { cardLevel = id; paintUs(); }));
+      }
+      host.appendChild(lv);
+    }
+
+    const card = node("div", "playcard" + (cardNow ? "" : " empty"));
+    if(cardNow){
+      card.appendChild(node("b", "", cardNow.head));
+      card.appendChild(node("p", "", cardNow.text));
+    }else{
+      card.appendChild(node("p", "", cardDeck === "td" ? "Pick Truth or Dare to draw a card."
+        : cardDeck === "tot" ? "Draw five quick pairs. She picks one from each."
+        : "Draw a card, then send it to her."));
+    }
+    host.appendChild(card);
+    if(cardNow && cardNow.fresh){
+      cardNow.fresh = false;
+      if(!isCalm() && lookState("planner").d3 !== "off"){
+        card.animate([{ transform:"perspective(900px) rotateY(-90deg)", opacity:0 }, { transform:"none", opacity:1 }],
+          { duration: 420 * speedNow(), easing:"cubic-bezier(.23,1,.32,1)" });
+      }
+    }
+
+    const row = node("div", "sheetbtns");
+    if(cardDeck === "td"){
+      row.appendChild(btn("btn", "Truth", () => draw("truth")));
+      row.appendChild(btn("btn", "Dare", () => draw("dare")));
+    }else{
+      row.appendChild(btn("btn", cardNow ? "Draw another" : "Draw a card", () => draw(cardDeck)));
+    }
+    if(cardNow) row.appendChild(btn("btn go", "Send it to her", sendCard));
+    host.appendChild(row);
+    host.appendChild(node("div", "waiting", "Cards go into the chat as a normal note, so they vanish by the same rules."));
   }
 
   function openUs(){
@@ -4147,7 +4680,23 @@
     ["😚","rise"],   ["🤍","rise"],   ["🔥","rise"],   ["🌹","fall"],
     ["😎","zoom"],   ["🤗","zoom"],   ["👀","zoom"],   ["🙄","zoom"],
     ["😴","zoom"],   ["🙈","zoom"],   ["😜","tumble"], ["🤪","tumble"],
-    ["📚","tumble"], ["☕","rise"],   ["🍫","fall"],   ["🫠","fall"]
+    ["📚","tumble"], ["☕","rise"],   ["🍫","fall"],   ["🫠","fall"],
+    // love and couple
+    ["💌","depth"],  ["💝","rise"],   ["💘","depth"],  ["💗","beat"],
+    ["🤟","burst"],  ["👩‍❤️‍👨","zoom"], ["💑","zoom"],   ["💍","beat"],
+    ["🥂","firework"],["🌷","fall"],  ["🧸","tumble"],
+    // cute animals
+    ["🐶","tumble"], ["🐱","tumble"], ["🐰","rise"],   ["🐻","zoom"],
+    ["🐼","tumble"], ["🐧","fall"],   ["🦋","spiral"], ["🐥","rise"],
+    ["🐹","zoom"],   ["🦊","tumble"],
+    // food and treats
+    ["🍕","fall"],   ["🍓","rain"],   ["🍦","fall"],   ["🧁","rise"],
+    ["🍩","orbit"],  ["🍪","tumble"], ["🍜","zoom"],   ["🧋","rise"],
+    ["🍰","zoom"],
+    // funny and moods
+    ["🤣","tumble"], ["😏","zoom"],   ["🥵","burst"],  ["🥶","fall"],
+    ["🤯","burst"],  ["😇","orbit"],  ["🤡","tumble"], ["💀","fall"],
+    ["🙃","spiral"], ["😬","zoom"],   ["🤤","fall"],   ["😪","zoom"]
   ];
   const FX_MOTION = new Map(FX);
   const FX_COUNT = { rise:16, fall:16, burst:14, tumble:14, zoom:1,
@@ -5341,7 +5890,7 @@
     btn.addEventListener("click", () => {
       usTab = btn.dataset.ut;
       document.querySelectorAll(".utab").forEach(b => b.classList.toggle("on", b === btn));
-      ["today","game","dates"].forEach(n => el("u-" + n).classList.toggle("hidden", n !== usTab));
+      ["today","game","cards","dates"].forEach(n => el("u-" + n).classList.toggle("hidden", n !== usTab));
       paintUs();
     });
   });
@@ -5678,8 +6227,8 @@
     d3:[["full","Full"],["light","Light"],["off","Off"]],
     speed:[["calm","Calm"],["normal","Normal"],["brisk","Brisk"]],
     notes:[["bubbles","Bubbles"],["slips","Paper slips"],["ink","Ink"]],
-    scene:[["sky","Same sky"],["bokeh","Heart bokeh"],["sunset","Pink sunset"],["petals","Rose petals"],
-           ["fairy","Fairy lights"],["rain","Rainy window"],["golden","Golden hour"],["dapple","Sunlit wall"],["desk","Notebook desk"]]
+    scene:[["desk","Notebook"],["sky","Same sky"],["bokeh","Heart bokeh"],["sunset","Pink sunset"],["petals","Rose petals"],
+           ["fairy","Fairy lights"],["rain","Rainy window"],["golden","Golden hour"],["dapple","Sunlit wall"]]
   };
   // Scenes bright enough that words written straight on them need dark ink.
   const LIGHT_SCENES = ["sunset", "dapple"];
@@ -6166,17 +6715,21 @@
     const animates = () => cfg && cfg.d3 === "full" && !isCalm() && gl &&
       document.visibilityState === "visible" && (innerWidth >= 880 || sceneName() !== "desk");
 
+    // One frame every 33ms (laptop) or 40ms (phone). Between frames it sleeps on a
+    // timer instead of waking for every screen refresh only to skip it.
+    let sleep = 0;
     function loop(t){
       raf = 0;
       if(!animates()) return;
-      raf = requestAnimationFrame(loop);
-      if(t - last < (innerWidth < 880 ? 40 : 33)) return;
+      const gap = innerWidth < 880 ? 40 : 33, wait = gap - (t - last);
+      if(wait > 4){ sleep = setTimeout(() => { sleep = 0; raf = requestAnimationFrame(loop); }, wait - 2); return; }
       last = t;
       px += (tx - px) * 0.08; py += (ty - py) * 0.08;
       draw(t); tilt();
+      raf = requestAnimationFrame(loop);
     }
-    function kick(){ if(!raf && animates()) raf = requestAnimationFrame(loop); }
-    function stop(){ if(raf) cancelAnimationFrame(raf); raf = 0; }
+    function kick(){ if(!raf && !sleep && animates()) raf = requestAnimationFrame(loop); }
+    function stop(){ if(raf) cancelAnimationFrame(raf); if(sleep) clearTimeout(sleep); raf = 0; sleep = 0; }
 
     function configure(L, mood){
       cfg = { desk:L.desk, d3:L.d3, mood, scene:L.scene || "desk", accent:L.accent };
