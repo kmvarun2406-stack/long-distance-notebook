@@ -686,6 +686,14 @@
   html:is([data-3d="off"],[data-gl="off"])[data-scene="lanterns"] #app{background:radial-gradient(60% 30% at 50% 90%, rgba(255,140,60,.3), transparent 70%), linear-gradient(180deg,#070819,#140a1a);}
   html:is([data-3d="off"],[data-gl="off"])[data-scene="fireflies"] #app{background:radial-gradient(50% 30% at 50% 70%, rgba(170,255,110,.12), transparent 70%), linear-gradient(180deg,#04100b,#010403);}
   html:is([data-3d="off"],[data-gl="off"])[data-scene="sea"] #app{background:radial-gradient(70% 30% at 50% 80%, rgba(60,240,210,.18), transparent 70%), linear-gradient(180deg,#080516,#010a0e);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="word"] #app,
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="photo"] #app,
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="helix"] #app{background:radial-gradient(45% 35% at 50% 45%, rgba(255,110,170,.22), transparent 70%), linear-gradient(180deg,#160416,#050106);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="countdown"] #app{background:radial-gradient(45% 35% at 50% 45%, rgba(255,170,100,.22), transparent 70%), linear-gradient(180deg,#120618,#040106);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="constellation"] #app{background:radial-gradient(50% 35% at 50% 40%, rgba(160,170,255,.14), transparent 70%), linear-gradient(180deg,#05051a,#010104);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="tunnel"] #app{background:radial-gradient(35% 35% at 50% 50%, rgba(255,80,150,.3), transparent 70%), linear-gradient(180deg,#120212,#050006);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="ecg"] #app{background:linear-gradient(180deg,#05090b,#010203);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="tree"] #app{background:radial-gradient(45% 40% at 50% 35%, rgba(255,150,200,.18), transparent 70%), linear-gradient(180deg,#100614,#020103);}
   html:is([data-3d="off"],[data-gl="off"])[data-scene="dapple"] #app{background:linear-gradient(160deg,#fbf2e6,#e9d6c0);}
   html[data-chatbg="theme"] #app{
     background:radial-gradient(120% 55% at 50% 0%, var(--c-haze), transparent 72%), var(--c-bg);
@@ -1217,6 +1225,10 @@
   }
   #accents button.on{border-color:var(--ink); transform:scale(1.1);}
   #look .fontchip{font-size:.95rem;}
+  .lkextra{margin:-2px 0 12px;}
+  #lkWord{width:100%; border:1px solid var(--c-rule); background:var(--c-raise); color:var(--c-text);
+          border-radius:10px; padding:10px 12px; font-size:max(16px, 1rem);}
+  #lkWord:focus{outline:none; border-color:var(--c-accent);}
   .cc .hue::-webkit-slider-thumb{background:var(--c-accent);}
   .cc .hue::-moz-range-thumb{background:var(--c-accent);}
   .cc .huewrap .now{background:var(--c-accent);}
@@ -1652,6 +1664,17 @@
       <div class="gt">Background</div>
       <div class="gn">What the notes sit on. Notebook is the plain notebook page; the others are animated.</div>
       <div class="optrow" id="lkScene"></div>
+      <div class="lkextra hidden" id="lkWordRow">
+        <input id="lkWord" type="text" maxlength="24" placeholder="A word or a name" aria-label="Your word" autocomplete="off">
+      </div>
+      <div class="lkextra hidden" id="lkPhotoRow">
+        <div class="optrow">
+          <button class="btn" id="lkPhotoPick" type="button">Choose a photo</button>
+          <button class="btn quiet" id="lkPhotoClear" type="button">Remove it</button>
+        </div>
+        <div class="gn">Kept on this phone only, locked with this notebook's key. It is never sent anywhere.</div>
+        <input id="lkPhotoFile" type="file" accept="image/*" class="hidden">
+      </div>
       <div class="gt">Notes</div>
       <div class="gn">How notes sit on the page.</div>
       <div class="optrow" id="lkNotes"></div>
@@ -6220,7 +6243,7 @@
   const LOOK_DEFAULT = { night:true, desk:"walnut", paper:"lined", font:"grotesk", hand:true,
     size:"m", density:"cosy", corners:"soft", d3:"full", speed:"normal" };
   const CHAT_DEFAULT = { night:true, desk:"walnut", paper:"lined", font:"grotesk", hand:true,
-    size:"m", density:"cosy", corners:"soft", notes:"bubbles", scene:"sky" };
+    size:"m", density:"cosy", corners:"soft", notes:"bubbles", scene:"sky", word:"us" };
   const GLOBAL_KEYS = ["d3", "speed"];
   const LOOK_OPTS = {
     desk:[["walnut","Walnut"],["oak","Oak"],["slate","Slate"],["cork","Cork"]],
@@ -6233,7 +6256,9 @@
     d3:[["full","Full"],["light","Light"],["off","Off"]],
     speed:[["calm","Calm"],["normal","Normal"],["brisk","Brisk"]],
     notes:[["bubbles","Bubbles"],["slips","Paper slips"],["ink","Ink"]],
-    scene:[["desk","Notebook"],["hearts","Heart swarm"],["worlds","Two worlds"],["galaxy","Love galaxy"],
+    scene:[["desk","Notebook"],["word","Your word"],["countdown","Countdown"],["photo","Photo"],["constellation","Our stars"],
+           ["hearts","Heart swarm"],["worlds","Two worlds"],["helix","Intertwined"],["tunnel","Heart tunnel"],
+           ["ecg","Heartbeat"],["tree","Blossom tree"],["galaxy","Love galaxy"],
            ["lanterns","Lanterns"],["fireflies","Fireflies"],["sea","Glow sea"],["sky","Same sky"],["bokeh","Heart bokeh"],["sunset","Pink sunset"],["petals","Rose petals"],
            ["fairy","Fairy lights"],["rain","Rainy window"],["golden","Golden hour"],["dapple","Sunlit wall"]]
   };
@@ -6337,6 +6362,7 @@
     const accRgb = hexRgb(getComputedStyle(h).getPropertyValue("--c-accent").trim());
     desk.configure({ desk:L.desk, d3:G.d3, scene: scope === "chat" ? L.scene : "desk",
       accent: accRgb ? accRgb.map(v => v / 255) : null }, mood);
+    if(scope === "chat") feedScene(L);
     if(G.d3 !== "full") el("book").style.transform = "";
   }
 
@@ -6429,6 +6455,9 @@
     el("lkSizeLbl").textContent = chat ? "Header and button size" : "Text size";
     el("lkNight").classList.toggle("on", L.night);
     el("lkHand").classList.toggle("on", L.hand);
+    el("lkWordRow").classList.toggle("hidden", !(chat && L.scene === "word"));
+    el("lkPhotoRow").classList.toggle("hidden", !(chat && L.scene === "photo"));
+    if(document.activeElement !== el("lkWord")) el("lkWord").value = L.word || "";
     Object.keys(LOOK_HOSTS).forEach(k => { if((k !== "notes" && k !== "scene") || chat) lookChips(k); });
     if(!chat){
       el("lookHue").value = String(Math.round(hueOf(load("cad_accent", ACCENTS[0]))));
@@ -6688,7 +6717,7 @@
       }else if(name === "pbg"){
         p = link(name, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}", PBG_FS, ["p"], ["R","G0","G1","GL","GP"]);
       }else if(name === "pts"){
-        p = link(name, PTS_VS, PTS_FS, ["A","B","M"], ["T","K","PU","RO","AS","PX","MODE","C0","C1","C2"]);
+        p = link(name, PTS_VS, PTS_FS, ["A","B","M","COL"], ["T","K","PU","RO","AS","PX","MODE","C0","C1","C2","TP","TS"]);
       }
       return (progs[name] = p);
     }
@@ -6704,9 +6733,9 @@
       "void main(){vec2 uv=gl_FragCoord.xy/R;vec2 q=(gl_FragCoord.xy-.5*R)/R.y;" +
       "vec3 c=mix(G1,G0,uv.y)+GL*exp(-dot(q-GP,q-GP)*3.);c*=1.-.35*dot(q,q);gl_FragColor=vec4(c,1.);}";
     const PTS_VS =
-      "attribute vec3 A;attribute vec3 B;attribute vec4 M;" +
+      "attribute vec3 A;attribute vec3 B;attribute vec4 M;attribute vec3 COL;" +
       "uniform float T;uniform float K;uniform float PU;uniform vec2 RO;uniform float AS;uniform float PX;uniform float MODE;" +
-      "uniform vec3 C0;uniform vec3 C1;uniform vec3 C2;varying vec3 vC;varying float vA;" +
+      "uniform vec3 C0;uniform vec3 C1;uniform vec3 C2;uniform vec2 TP;uniform float TS;varying vec3 vC;varying float vA;" +
       "vec3 rY(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);}" +
       "vec3 rX(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}" +
       "void main(){float sd=M.x;float g=M.w;" +
@@ -6721,14 +6750,24 @@
       // 4: a sea of points rolling in waves
       "if(MODE>3.5&&MODE<4.5){p.y=A.y+.08*sin(A.x*3.+T*.9)+.06*sin(A.z*4.+T*1.1)+.035*sin((A.x+A.z)*7.-T*1.7);}" +
       // 5: the galaxy turns, faster near the core
-      "if(MODE>4.5){float r=length(A.xz);float an=T*.07*(1.3-r*.5);p=vec3(cos(an)*A.x-sin(an)*A.z,A.y,sin(an)*A.x+cos(an)*A.z);}" +
+      "if(MODE>4.5&&MODE<5.5){float r=length(A.xz);float an=T*.07*(1.3-r*.5);p=vec3(cos(an)*A.x-sin(an)*A.z,A.y,sin(an)*A.x+cos(an)*A.z);}" +
+      // 7: heart tunnel — the rings come toward you and wrap round to the back
+      "if(MODE>6.5&&MODE<7.5){p.z=mod(A.z+3.-T*.32,6.)-3.;}" +
+      // 8: heartbeat monitor — a sweep writes the trace; it fades behind the sweep
+      "if(MODE>7.5&&MODE<8.5){if(g<.5){float hx=fract(T*.2)*3.4-1.7;float dx=hx-A.x;tw=mix(dx<0.?.3:.45+.55*exp(-dx*1.2),1.,k);}else tw=.5;}" +
+      // 9: blossom tree — loose petals drift down and round
+      "if(MODE>8.5&&MODE<9.5&&g>.5){p.y=mod(A.y+1.4-T*(.07+.06*fract(sd*7.)),2.8)-1.4;p.x+=sin(T*.5+sd*20.)*.14;p.z+=cos(T*.4+sd*13.)*.1;}" +
+      // 10: constellation — the sky twinkles, the stars glow steadily
+      "if(MODE>9.5){if(g>.5&&g<1.5)tw=.3+.7*max(0.,sin(T*1.4+sd*60.));else if(g<.5)tw=.85+.15*sin(T*2.+sd*9.);else if(g<2.5)tw=.75;else tw=.3;}" +
       "p+=.012*vec3(sin(T*.9+sd*40.),cos(T*.8+sd*29.),sin(T*.7+sd*17.));" +
       "p*=1.+PU*.07*(1.-sd*.5);" +
       "p=rX(rY(p,RO.x),RO.y);" +
-      "float z=p.z+3.;vec2 s=p.xy/z*2.5*min(1.,AS*1.15);s.x/=AS;" +
-      "gl_Position=vec4(s,0.,1.);gl_PointSize=max(1.,M.y*PX/z);" +
-      "vA=clamp((5.6-z)/3.2,0.,1.)*tw*(1.+PU*.5);" +
-      "vC=mix(mix(C0,C1,M.z),C2,step(.94,fract(sd*91.)));}";
+      "float z=p.z+3.;vec2 s=p.xy/max(z,.05)*2.5*min(1.,AS*1.15);s.x/=AS;" +
+      // a finger on the screen pushes the points aside, like a hand through water
+      "vec2 dd=(s-TP)*vec2(AS,1.);float fo=exp(-dot(dd,dd)*14.)*TS;s+=normalize(dd+vec2(1e-4))*fo*.16/vec2(AS,1.);" +
+      "gl_Position=z<.08?vec4(2.,2.,0.,1.):vec4(s,0.,1.);gl_PointSize=clamp(M.y*PX/max(z,.05),1.,48.);" +
+      "vA=clamp((5.6-z)/3.2,0.,1.)*tw*(1.+PU*.5)*smoothstep(.1,.8,z);" +
+      "vC=COL.r>=0.?COL:mix(mix(C0,C1,M.z),C2,step(.94,fract(sd*91.)));}";
     const PTS_FS =
       "precision mediump float;varying vec3 vC;varying float vA;" +
       "void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d);a=a*a*.55+smoothstep(.2,0.,d)*.85;gl_FragColor=vec4(vC*a*vA,1.);}";
@@ -6810,8 +6849,169 @@
           const i = r * cols + c;
           a[i*3] = (c / (cols - 1) * 2 - 1) * 2.6; a[i*3+1] = -0.42; a[i*3+2] = r / (rows - 1) * 4.2 - 1.4;
           M[i*4+2] = c / (cols - 1); M[i*4+1] = 2.6 + rnd() * 1.2;
-        } return a; }
+        } return a; },
+
+      // two strands of light twisting round each other, with rungs between
+      helix(N, M){ const a = new Float32Array(N * 3), R = 0.42;
+        for(let i = 0; i < N; i++){
+          const kind = i % 7 === 6 ? 2 : i % 2;
+          let t = (rnd() * 2 - 1) * 7, x, z;
+          if(kind === 2){
+            t = Math.round(t / 0.45) * 0.45;
+            const f = rnd(); x = Math.cos(t) * R * (1 - 2 * f); z = Math.sin(t) * R * (1 - 2 * f);
+            M[i*4+1] *= 0.6;
+          }else{
+            const ph = kind ? Math.PI : 0;
+            x = Math.cos(t + ph) * R + (rnd() - 0.5) * 0.05; z = Math.sin(t + ph) * R + (rnd() - 0.5) * 0.05;
+          }
+          a[i*3] = x; a[i*3+1] = t * 0.155; a[i*3+2] = z;
+          M[i*4+2] = kind === 2 ? 0.5 : kind;
+        } return a; },
+
+      // rings of hearts, spaced out in depth
+      tunnel(N, M){ const a = new Float32Array(N * 3), rings = 16;
+        for(let i = 0; i < N; i++){
+          const r = i % rings, t = rnd() * TAU;
+          const x = 16 * Math.pow(Math.sin(t), 3) / 17;
+          const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17;
+          a[i*3] = x * 0.95 + (rnd() - 0.5) * 0.03; a[i*3+1] = y * 0.95 + 0.06 + (rnd() - 0.5) * 0.03;
+          a[i*3+2] = -3 + (r + rnd() * 0.15) * 6 / rings;
+          M[i*4+2] = r % 2;
+        } return a; },
+
+      // a heart monitor trace, spaced evenly along its length so the spikes stay solid
+      ecg(N, M){ const a = new Float32Array(N * 3);
+        const beat = (p) => 0.06 * Math.exp(-(((p - 0.1) / 0.025) ** 2)) - 0.08 * Math.exp(-(((p - 0.2) / 0.008) ** 2))
+          + 0.72 * Math.exp(-(((p - 0.23) / 0.011) ** 2)) - 0.16 * Math.exp(-(((p - 0.26) / 0.01) ** 2))
+          + 0.12 * Math.exp(-(((p - 0.45) / 0.045) ** 2));
+        const S = 2400, xs = new Float32Array(S), ys = new Float32Array(S), cum = new Float32Array(S);
+        for(let j = 0; j < S; j++){
+          xs[j] = -1.7 + 3.4 * j / (S - 1); ys[j] = beat(((xs[j] + 1.7) / 3.4 * 3) % 1) * 0.95 - 0.1;
+          cum[j] = j ? cum[j - 1] + Math.hypot(xs[j] - xs[j - 1], ys[j] - ys[j - 1]) : 0;
+        }
+        const total = cum[S - 1];
+        for(let i = 0; i < N; i++){
+          if(i < N * 0.78){
+            const L = rnd() * total; let lo = 0, hi = S - 1;
+            while(lo < hi){ const mid = (lo + hi) >> 1; if(cum[mid] < L) lo = mid + 1; else hi = mid; }
+            a[i*3] = xs[lo]; a[i*3+1] = ys[lo] + (rnd() - 0.5) * 0.012; a[i*3+2] = (rnd() - 0.5) * 0.03;
+            M[i*4+2] = 0; M[i*4+3] = 0;
+          }else{
+            const vertical = rnd() < 0.5, line = (v, step) => Math.round(v / step) * step;
+            a[i*3] = vertical ? line((rnd() * 2 - 1) * 1.7, 0.25) : (rnd() * 2 - 1) * 1.7;
+            a[i*3+1] = vertical ? (rnd() * 2 - 1) * 0.75 : line((rnd() * 2 - 1) * 0.75, 0.25);
+            a[i*3+2] = 0.05;
+            M[i*4+2] = 1; M[i*4+3] = 1; M[i*4+1] *= 0.45;
+          }
+        } return a; },
+
+      // a tree grown from branches, blossom at the tips, petals in the air
+      tree(N, M){ const segs = [], tips = [];
+        const grow = (x, y, z, dx, dy, dz, len, depth) => {
+          const ex = x + dx * len, ey = y + dy * len, ez = z + dz * len;
+          segs.push([x, y, z, ex, ey, ez, depth]);
+          if(depth >= 6){ tips.push([ex, ey, ez]); return; }
+          const kids = depth < 2 ? 2 : 3;
+          for(let k = 0; k < kids; k++){
+            const ang = (k / kids) * TAU + rnd() * 1.2, spread = 0.45 + rnd() * 0.35;
+            const ndx = dx + Math.cos(ang) * spread, ndy = dy * 0.9 + 0.25, ndz = dz + Math.sin(ang) * spread;
+            const l = Math.hypot(ndx, ndy, ndz);
+            grow(ex, ey, ez, ndx / l, ndy / l, ndz / l, len * (0.68 + rnd() * 0.12), depth + 1);
+          }
+        };
+        grow(0, -1.15, 0, 0, 1, 0, 0.55, 0);
+        // sample by level, not by piece: there is one trunk and hundreds of twigs
+        const byDepth = []; segs.forEach(sg => (byDepth[sg[6]] = byDepth[sg[6]] || []).push(sg));
+        const wts = [3.2, 2.6, 2.1, 1.7, 1.3, 1.0, 0.8].slice(0, byDepth.length), wsum = wts.reduce((p, q) => p + q, 0);
+        const pickSeg = () => { let r2 = rnd() * wsum, d = 0; while(d < wts.length - 1 && r2 > wts[d]){ r2 -= wts[d]; d++; } const L2 = byDepth[d]; return L2[Math.floor(rnd() * L2.length)]; };
+        const a = new Float32Array(N * 3);
+        for(let i = 0; i < N; i++){
+          const r = rnd();
+          if(r < 0.4){
+            const sg = pickSeg(), f = rnd(), th = 0.07 * Math.pow(0.68, sg[6]);
+            a[i*3] = sg[0] + (sg[3] - sg[0]) * f + (rnd() - 0.5) * th; a[i*3+1] = sg[1] + (sg[4] - sg[1]) * f;
+            a[i*3+2] = sg[2] + (sg[5] - sg[2]) * f + (rnd() - 0.5) * th;
+            M[i*4+2] = 0; M[i*4+3] = 0; M[i*4+1] *= 1.1;
+          }else if(r < 0.82){
+            const tp = tips[Math.floor(rnd() * tips.length)], u = rnd() * 2 - 1, w = rnd() * TAU, rr = 0.1 * Math.cbrt(rnd()), sq = Math.sqrt(1 - u * u);
+            a[i*3] = tp[0] + rr * sq * Math.cos(w); a[i*3+1] = tp[1] + rr * u; a[i*3+2] = tp[2] + rr * sq * Math.sin(w);
+            M[i*4+2] = 1; M[i*4+3] = 0;
+          }else{
+            a[i*3] = (rnd() * 2 - 1) * 1.3; a[i*3+1] = (rnd() * 2 - 1) * 1.4; a[i*3+2] = (rnd() * 2 - 1) * 0.8;
+            M[i*4+2] = 1; M[i*4+3] = 1;
+          }
+        } return a; },
+
+      // one star for each note today, joined in order; they trace a heart, then spiral inside it
+      constellation(N, M, ctx){ const a = new Float32Array(N * 3), stars = Math.max(0, Math.min(60, ctx.stars | 0));
+        const node = (k) => {
+          if(k < 40){ const t = Math.PI + (k / 40) * TAU;
+            return [16 * Math.pow(Math.sin(t), 3) / 17 * 0.9, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17 * 0.9 + 0.06]; }
+          const j = k - 40, rr = 0.12 + j * 0.018, an = j * 2.4;
+          return [Math.cos(an) * rr, Math.sin(an) * rr + 0.05];
+        };
+        const nodes = []; for(let k = 0; k < stars; k++) nodes.push(node(k));
+        for(let i = 0; i < N; i++){
+          const r = i / N;
+          if(stars && r < 0.12){
+            const nd = nodes[i % stars];
+            a[i*3] = nd[0] + (rnd() - 0.5) * 0.03; a[i*3+1] = nd[1] + (rnd() - 0.5) * 0.03; a[i*3+2] = (rnd() - 0.5) * 0.03;
+            M[i*4+3] = 0; M[i*4+2] = 0.2; M[i*4+1] *= 1.5;
+          }else if(stars > 1 && r < 0.4){
+            const sg = i % (stars - 1), f = rnd(), p0 = nodes[sg], p1 = nodes[sg + 1];
+            a[i*3] = p0[0] + (p1[0] - p0[0]) * f; a[i*3+1] = p0[1] + (p1[1] - p0[1]) * f; a[i*3+2] = 0;
+            M[i*4+3] = 2; M[i*4+2] = 0.6; M[i*4+1] *= 0.95;
+          }else if(r > 0.9){
+            const t = Math.PI + rnd() * TAU;   // the outline still to be filled, faint
+            a[i*3] = 16 * Math.pow(Math.sin(t), 3) / 17 * 0.9; a[i*3+1] = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17 * 0.9 + 0.06; a[i*3+2] = 0;
+            M[i*4+3] = 3; M[i*4+2] = 0.6; M[i*4+1] *= 0.9;
+          }else{
+            a[i*3] = (rnd() * 2 - 1) * 1.8; a[i*3+1] = (rnd() * 2 - 1) * 1.2; a[i*3+2] = rnd() * 2 - 1.5;
+            M[i*4+3] = 1; M[i*4+2] = 1; M[i*4+1] *= 0.55;
+          }
+        } return a; },
+
+      // a photo, coloured point by point; brighter parts stand forward
+      photo(N, M, ctx){ const ph = ctx.photo; if(!ph) return SHAPES.heart(N, M, ctx);
+        const a = new Float32Array(N * 3), col = ctx.col, ar = ph.w / ph.h;
+        const W = ar >= 1 ? 1.8 : 1.8 * ar, H = W / ar;
+        for(let i = 0; i < N; i++){
+          const x = Math.floor(rnd() * ph.w), y = Math.floor(rnd() * ph.h), o = (y * ph.w + x) * 3;
+          const r = ph.rgb[o] / 255, g = ph.rgb[o + 1] / 255, b = ph.rgb[o + 2] / 255, lum = 0.3 * r + 0.59 * g + 0.11 * b;
+          a[i*3] = (x / ph.w - 0.5) * W + (rnd() - 0.5) * W / ph.w; a[i*3+1] = -(y / ph.h - 0.5) * H + (rnd() - 0.5) * H / ph.h;
+          a[i*3+2] = (lum - 0.5) * 0.3;
+          col[i*3] = Math.min(1, r * 1.15); col[i*3+1] = Math.min(1, g * 1.15); col[i*3+2] = Math.min(1, b * 1.15);
+          M[i*4+1] *= 1.25;
+        }
+        ctx.colUsed = true;
+        return a; }
     };
+
+    // Words and numbers become particles: draw the text once on a hidden canvas
+    // and put the points where the ink is.
+    function textShape(N, text){
+      const W = 600, Hh = 340, c = document.createElement("canvas"); c.width = W; c.height = Hh;
+      const x = c.getContext("2d"), lines = String(text || "").split("\n").slice(0, 2);
+      x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle";
+      const face = (px) => "700 " + px + "px Caveat, cursive";
+      const fit = (str, max, cap) => { x.font = face(100); const w = x.measureText(str).width || 1; return Math.min(cap, 100 * max / w); };
+      if(lines.length < 2){ x.font = face(fit(lines[0], 560, 250)); x.fillText(lines[0], W / 2, Hh / 2 + 6); }
+      else{
+        x.font = face(fit(lines[0], 560, 200)); x.fillText(lines[0], W / 2, 130);
+        x.font = face(fit(lines[1], 520, 86)); x.fillText(lines[1], W / 2, 278);
+      }
+      const img = x.getImageData(0, 0, W, Hh).data, hits = [];
+      for(let yy = 0; yy < Hh; yy += 2) for(let xx = 0; xx < W; xx += 2) if(img[(yy * W + xx) * 4 + 3] > 120) hits.push(xx, yy);
+      const a = new Float32Array(N * 3), n = hits.length / 2;
+      for(let i = 0; i < N; i++){
+        if(!n){ a[i*3] = (rnd() - 0.5) * 1.6; a[i*3+1] = (rnd() - 0.5) * 1.2; a[i*3+2] = (rnd() - 0.5) * 0.4; continue; }
+        const j = Math.floor(rnd() * n) * 2;
+        a[i*3] = (hits[j] - W / 2) / (W / 2) * 0.95 + (rnd() - 0.5) * 0.008;
+        a[i*3+1] = -(hits[j + 1] - Hh / 2) / (W / 2) * 0.95 + (rnd() - 0.5) * 0.008;
+        a[i*3+2] = (rnd() - 0.5) * 0.12;
+      }
+      return a;
+    }
 
     // Each scene: its shapes, how its points move (mode), colours and backdrop.
     // c0/c1 are the two main colours; the accent, when there is one, sprinkles in as c2.
@@ -6827,20 +7027,60 @@
       fireflies:{ mode:3, shapes:["fireflies"], size:1, c0:[.75,1,.35], c1:[1,.9,.45],
                  bg:[[.02,.05,.04],[.0,.015,.01]], glow:[.04,.1,.06], gp:[0,-.3], tilt:.08 },
       sea:     { mode:4, shapes:["sea"], size:1, c0:[.2,.95,.85], c1:[1,.45,.75],
-                 bg:[[.03,.02,.08],[.0,.03,.05]], glow:[.1,.05,.2], gp:[0,.35], tilt:-.32 }
+                 bg:[[.03,.02,.08],[.0,.03,.05]], glow:[.1,.05,.2], gp:[0,.35], tilt:-.32 },
+      helix:   { mode:0, shapes:["helix"], spin:.32, size:2.1, c0:[.45,.8,1], c1:[1,.45,.72],
+                 bg:[[.04,.02,.09],[.01,.01,.03]], glow:[.12,.05,.18], gp:[0,0], tilt:.15 },
+      tunnel:  { mode:7, shapes:["tunnel"], spin:0, size:2.4, c0:[1,.35,.6], c1:[1,.72,.85],
+                 bg:[[.06,.01,.06],[.02,0,.03]], glow:[.3,.05,.18], gp:[0,0], tilt:0 },
+      ecg:     { mode:8, shapes:["ecg","heart"], size:2.6, c0:[1,.45,.6], c1:[.25,.5,.45], sway:.12,
+                 bg:[[.02,.04,.05],[.0,.01,.02]], glow:[.06,.02,.04], gp:[0,0], tilt:0 },
+      tree:    { mode:9, shapes:["tree"], spin:.08, size:2.0, c0:[.95,.62,.42], c1:[1,.62,.8],
+                 bg:[[.06,.03,.08],[.01,.01,.02]], glow:[.18,.06,.14], gp:[0,.2], tilt:.12 },
+      constellation:{ mode:10, shapes:["constellation"], size:2.0, c0:[1,.9,.75], c1:[.7,.75,1], sway:.15,
+                 bg:[[.02,.02,.07],[.0,.0,.02]], glow:[.06,.04,.12], gp:[0,.1], tilt:0 },
+      word:    { mode:0, shapes:["word","heart"], size:2.0, c0:[1,.5,.72], c1:[1,.85,.9], sway:.25,
+                 bg:[[.1,.02,.08],[.02,.0,.03]], glow:[.22,.04,.12], gp:[0,0], tilt:.05 },
+      countdown:{ mode:0, shapes:["countdown","heart"], size:2.0, c0:[1,.62,.4], c1:[1,.85,.6], sway:.25,
+                 bg:[[.06,.02,.09],[.01,.0,.03]], glow:[.2,.08,.1], gp:[0,0], tilt:.05 },
+      photo:   { mode:0, shapes:["photo","heart"], size:2.0, c0:[1,.6,.8], c1:[1,.85,.9], sway:.3,
+                 bg:[[.04,.03,.06],[.01,.01,.02]], glow:[.1,.06,.1], gp:[0,0], tilt:.05 }
     };
     const pcache = {};
+    // What the personal scenes are made from. Set from outside; nothing here leaves the phone.
+    const data = { word:"us", countdown:"", photo:null, stars:0 };
+    const DEPENDS = { word:"word", countdown:"countdown", photo:"photo", stars:"constellation" };
     function particleSet(name){
       if(pcache[name]) return pcache[name];
       const def = PS[name], N = innerWidth < 880 ? 4200 : 8000;
       const M = new Float32Array(N * 4);
       for(let i = 0; i < N; i++){ M[i*4] = rnd(); M[i*4+1] = def.size * (0.6 + rnd() * 0.9); M[i*4+2] = rnd(); M[i*4+3] = 0; }
-      const shapes = def.shapes.map(s => SHAPES[s](N, M));
-      const count = shapes[0].length / 3;
-      const bufs = shapes.map(arr => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; });
-      const mb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, mb); gl.bufferData(gl.ARRAY_BUFFER, M, gl.STATIC_DRAW);
-      return (pcache[name] = { def, bufs, mb, count });
+      const ctx = { ...data, col: new Float32Array(N * 3).fill(-1), colUsed:false };
+      const shapes = def.shapes.map(s => s === "word" ? textShape(N, data.word || "us")
+        : s === "countdown" ? textShape(N, data.countdown || "♥") : SHAPES[s](N, M, ctx));
+      const count = Math.min(...shapes.map(x => x.length / 3));
+      const mk = (arr) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; };
+      const bufs = shapes.map(mk), mb = mk(M), cb = ctx.colUsed ? mk(ctx.col) : null;
+      return (pcache[name] = { def, bufs, mb, cb, count });
     }
+    function dropSet(name){
+      const st = pcache[name]; if(!st) return;
+      st.bufs.forEach(b => gl.deleteBuffer(b)); gl.deleteBuffer(st.mb); if(st.cb) gl.deleteBuffer(st.cb);
+      delete pcache[name];
+    }
+    // A changed word, date, photo or star count rebuilds only the scene that uses it.
+    function setData(patch){
+      let changed = false;
+      for(const k of Object.keys(patch)){
+        if(data[k] === patch[k]) continue;
+        data[k] = patch[k]; changed = true;
+        if(gl) dropSet(DEPENDS[k]);
+      }
+      if(changed && gl && cfg && !raf) draw(performance.now());
+    }
+
+    // A finger or a pressed mouse on the empty page pushes the points; they flow back.
+    let tpx = 0, tpy = 0, tAt = -1e9;
+    const touch = (nx, ny) => { tpx = nx * 2 - 1; tpy = 1 - ny * 2; tAt = performance.now(); kick(); };
 
     // A note sent or arriving makes the scene pulse; scrolling the notes turns it.
     let pulse = 0, pulseAt = 0, spin = 0, spinTo = 0;
@@ -6860,7 +7100,7 @@
 
     function drawQuad(p){
       gl.disable(gl.BLEND);
-      gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
+      gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.disableVertexAttribArray(3);
       gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -6880,14 +7120,14 @@
       // which two shapes, and how far between them (every 9 s, the last 30% is the flow)
       let ia = 0, ib = 0, K = 0;
       if(set.bufs.length > 1){
-        const cyc = sec / 9, f = cyc - Math.floor(cyc);
+        const cyc = Math.max(0, t - sceneT0) / 9000, f = cyc - Math.floor(cyc);
         ia = Math.floor(cyc) % set.bufs.length; ib = (ia + 1) % set.bufs.length;
         K = Math.min(1, Math.max(0, (f - 0.7) / 0.3));
       }
       // the heart beats while it is a heart; a note makes everything pulse
       pulse = Math.max(0, 1 - (performance.now() - pulseAt) / 900);
       let beat = 0;
-      if(d.mode === 0 && ia === 0 && K === 0){
+      if(d.shapes[ia] === "heart" && K === 0){
         const ph = (sec % 1.4) / 1.4;
         beat = Math.exp(-Math.pow((ph - 0.06) / 0.035, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.22) / 0.04, 2));
       }
@@ -6898,9 +7138,14 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, set.bufs[ia]); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, set.bufs[ib]); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, set.mb);       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+      if(set.cb){ gl.bindBuffer(gl.ARRAY_BUFFER, set.cb); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 0); }
+      else{ gl.disableVertexAttribArray(3); gl.vertexAttrib3f(3, -1, 0, 0); }        // -1: use the scene's colours
       const u = pts.u;
+      gl.uniform2f(u.TP, tpx, tpy);
+      gl.uniform1f(u.TS, Math.max(0, 1 - (performance.now() - tAt) / 900));
       gl.uniform1f(u.T, sec); gl.uniform1f(u.K, K); gl.uniform1f(u.PU, Math.max(pulse, beat * 0.55));
-      const autoTurn = d.mode === 1 ? sec * 0.12 : d.mode === 4 ? 0 : Math.sin(sec * 0.13) * 0.35;
+      const autoTurn = d.spin !== undefined ? sec * d.spin : d.mode === 1 ? sec * 0.12 : d.mode === 4 ? 0
+        : Math.sin(sec * 0.13) * (d.sway !== undefined ? d.sway : 0.35);
       gl.uniform2f(u.RO, autoTurn + px * 0.35 + spin, d.tilt - py * 0.2);
       gl.uniform1f(u.AS, cv.width / cv.height);
       gl.uniform1f(u.PX, Math.min(cv.width, cv.height) / 150 * (innerWidth < 880 ? 1.5 : 1));
@@ -6962,7 +7207,9 @@
     function kick(){ if(!raf && !sleep && animates()) raf = requestAnimationFrame(loop); }
     function stop(){ if(raf) cancelAnimationFrame(raf); if(sleep) clearTimeout(sleep); raf = 0; sleep = 0; }
 
+    let sceneT0 = 0;
     function configure(L, mood){
+      if(!cfg || cfg.scene !== (L.scene || "desk")) sceneT0 = performance.now();   // a new scene opens on its own shape
       cfg = { desk:L.desk, d3:L.d3, mood, scene:L.scene || "desk", accent:L.accent };
       if(L.d3 === "off" || failed){ stop(); return; }
       if(!gl && !init()){ failed = true; cv.style.display = "none"; document.documentElement.setAttribute("data-gl", "off"); return; }
@@ -6986,7 +7233,7 @@
     });
     // A new chat accent recolours the scene without rebuilding anything.
     const setAccent = (rgb) => { if(cfg){ cfg.accent = rgb; if(gl && !raf) draw(performance.now()); } };
-    return { configure, kick, setAccent, ping, turn, redraw:() => { if(gl && cfg){ draw(performance.now()); tilt(); } } };
+    return { configure, kick, setAccent, ping, turn, touch, setData, redraw:() => { if(gl && cfg){ draw(performance.now()); tilt(); } } };
   })();
 
   // ===========================================================================
@@ -7075,10 +7322,119 @@
   // A note sent or arriving makes a 3D scene pulse; scrolling the notes turns it.
   new MutationObserver((list) => {
     if(!notesCol) return;
+    let any = false;
     for(const m of list) for(const n of m.addedNodes){
-      if(n.classList && n.classList.contains("brow")){ desk.ping(); return; }
+      if(n.classList && n.classList.contains("brow")){ any = true; if(n.dataset.id) countStar(n.dataset.id); }
     }
+    if(any) desk.ping();
   }).observe(el("log"), { childList:true });
+
+  // ---- the personal scenes' data: all of it stays on this phone ----
+  // Our stars: one star for every note of today, counted once each by its id.
+  function starsToday(){
+    const all = load("cad_stars", {}) || {}, mine = all[bookKeyOf(roomRef)];
+    return mine && mine.day === localDay(new Date()) ? mine.ids.length : 0;
+  }
+  function countStar(id){
+    const it = current.find(x => x.id === id);
+    if(!it) return;
+    const when = ms(it.data.ts) || Date.now();
+    const today = localDay(new Date());
+    if(localDay(new Date(when)) !== today) return;
+    const all = load("cad_stars", {}) || {}, k = bookKeyOf(roomRef);
+    let mine = all[k];
+    if(!mine || mine.day !== today) mine = { day: today, ids: [] };
+    if(mine.ids.includes(id)) return;
+    mine.ids.push(id);
+    if(mine.ids.length > 200) mine.ids = mine.ids.slice(-200);
+    all[k] = mine; store("cad_stars", all);
+    desk.setData({ stars: mine.ids.length });
+  }
+
+  // Countdown: the days until "When we meet next", from the Us tab.
+  function countdownText(){
+    const next = notesCol ? ourDates().next : "";
+    if(!next) return "set a date\nin Us";
+    const n = daysUntil(next);
+    if(n === null || n < 0) return "♥";
+    if(n === 0) return "today ♥";
+    return n + (n === 1 ? "\nday to go" : "\ndays to go");
+  }
+  setInterval(() => {
+    if(activeScope() === "chat" && lookState("chat").scene === "countdown") desk.setData({ countdown: countdownText() });
+  }, 4000);
+
+  // Photo: shrunk to under 100 px, encrypted with this notebook's key, kept in this browser.
+  const photoBind = () => roomRef + "|photo";
+  async function loadPhoto(){
+    const blob = (load("cad_photo", {}) || {})[bookKeyOf(roomRef)];
+    if(!blob || !key){ desk.setData({ photo:null }); return; }
+    const raw = await decryptText(key, blob, photoBind());
+    try{
+      const v = JSON.parse(raw);
+      desk.setData({ photo: { w: v.w, h: v.h, rgb: unb64(v.d) } });
+    }catch(e){ desk.setData({ photo:null }); }
+  }
+  async function savePhoto(file){
+    let bmp = null;
+    try{ bmp = await createImageBitmap(file); }
+    catch(e){
+      bmp = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(file); }).catch(() => null);
+    }
+    if(!bmp || !key){ toast("That picture couldn't be read."); return; }
+    const big = Math.max(bmp.width, bmp.height), sc = 96 / big;
+    const w = Math.max(8, Math.round(bmp.width * sc)), h = Math.max(8, Math.round(bmp.height * sc));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d"); x.drawImage(bmp, 0, 0, w, h);
+    const px = x.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3);
+    for(let i = 0, j = 0; i < px.length; i += 4, j += 3){ rgb[j] = px[i]; rgb[j + 1] = px[i + 1]; rgb[j + 2] = px[i + 2]; }
+    const blob = await encryptText(key, JSON.stringify({ w, h, d: b64(rgb) }), photoBind());
+    const all = load("cad_photo", {}) || {}; all[bookKeyOf(roomRef)] = blob; store("cad_photo", all);
+    await loadPhoto();
+    toast("Photo set. It stays on this phone.");
+  }
+  el("lkPhotoPick").addEventListener("click", () => {
+    pickerOpen = true;                         // the system chooser must not close the chat
+    clearTimeout(pickerGuard);
+    pickerGuard = setTimeout(() => { pickerOpen = false; }, 90000);
+    el("lkPhotoFile").click();
+  });
+  el("lkPhotoFile").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    clearTimeout(pickerGuard);
+    pickerGuard = setTimeout(() => { pickerOpen = false; }, 1200);
+    if(file) await savePhoto(file);
+  });
+  el("lkPhotoClear").addEventListener("click", () => {
+    const all = load("cad_photo", {}) || {}; delete all[bookKeyOf(roomRef)]; store("cad_photo", all);
+    desk.setData({ photo:null });
+    toast("Photo removed from this phone.");
+  });
+  let wordTimer = null;
+  el("lkWord").addEventListener("input", () => {
+    clearTimeout(wordTimer);
+    wordTimer = setTimeout(() => setLook({ word: el("lkWord").value.trim().slice(0, 24) }), 300);
+  });
+
+  function feedScene(L){
+    desk.setData({ word: L.word || "us", stars: starsToday() });
+    if(L.scene === "countdown") desk.setData({ countdown: countdownText() });
+    if(L.scene === "photo") loadPhoto();
+  }
+
+  // Touch the empty page and the points move aside; notes and controls are left alone.
+  const rippleHere = (t) => !(t && t.closest && t.closest(".bubble,.shot,.quote,button,input,textarea,header,#composer,#quick,#stickers,#replybar"));
+  el("app").addEventListener("pointerdown", (e) => {
+    if(rippleHere(e.target)) desk.touch(e.clientX / innerWidth, e.clientY / innerHeight);
+  }, { passive:true });
+  el("app").addEventListener("pointermove", (e) => {
+    if((e.pointerType !== "mouse" || e.buttons) && rippleHere(e.target)) desk.touch(e.clientX / innerWidth, e.clientY / innerHeight);
+  }, { passive:true });
+  el("app").addEventListener("touchmove", (e) => {
+    const t = e.touches && e.touches[0];
+    if(t && rippleHere(e.target)) desk.touch(t.clientX / innerWidth, t.clientY / innerHeight);
+  }, { passive:true });
   let lastLogTop = 0;
   el("log").addEventListener("scroll", () => {
     const st = el("log").scrollTop;
