@@ -1226,9 +1226,9 @@
   #accents button.on{border-color:var(--ink); transform:scale(1.1);}
   #look .fontchip{font-size:.95rem;}
   .lkextra{margin:-2px 0 12px;}
-  #lkWord{width:100%; border:1px solid var(--c-rule); background:var(--c-raise); color:var(--c-text);
+  #lkWord,#lkWhoName{width:100%; border:1px solid var(--c-rule); background:var(--c-raise); color:var(--c-text);
           border-radius:10px; padding:10px 12px; font-size:max(16px, 1rem);}
-  #lkWord:focus{outline:none; border-color:var(--c-accent);}
+  #lkWord:focus,#lkWhoName:focus{outline:none; border-color:var(--c-accent);}
   .cc .hue::-webkit-slider-thumb{background:var(--c-accent);}
   .cc .hue::-moz-range-thumb{background:var(--c-accent);}
   .cc .huewrap .now{background:var(--c-accent);}
@@ -1651,7 +1651,7 @@
       <div class="gt" style="margin-top:6px;">Bubble colours</div>
       <div class="optrow">
         <label class="pickl">Mine <input id="cfgMineCol" class="colorpick" type="color" aria-label="Colour of my bubbles"></label>
-        <label class="pickl">Hers <input id="cfgTheirsCol" class="colorpick" type="color" aria-label="Colour of her bubbles"></label>
+        <label class="pickl"><span data-who="p">Theirs</span> <input id="cfgTheirsCol" class="colorpick" type="color" aria-label="Colour of their bubbles"></label>
         <button class="chip" id="cfgBubReset" type="button">Theme's own</button>
       </div>
       <div class="gt" style="margin-top:6px;">Bubble shape</div>
@@ -1661,6 +1661,12 @@
     </div>
     </div>
     <div class="grp hidden" id="lkChatGrp">
+      <div class="gt">What to call them</div>
+      <div class="gn">How Us and the games talk about the other person. Only on this phone.</div>
+      <div class="optrow" id="lkWho"></div>
+      <div class="lkextra hidden" id="lkWhoRow">
+        <input id="lkWhoName" type="text" maxlength="20" placeholder="Their name" aria-label="Their name" autocomplete="off">
+      </div>
       <div class="gt">Background</div>
       <div class="gn">What the notes sit on. Notebook is the plain notebook page; the others are animated.</div>
       <div class="optrow" id="lkScene"></div>
@@ -1744,7 +1750,17 @@
   // How long a note survives once it has actually been seen, in seconds.
   const VANISH_SECONDS = 180;
   const UNREAD_MAX_HOURS = 24;     // backstop for a note nobody ever opened
-  const HOLD_MS = 1200;            // hold the clock to allow creating a notebook
+  const HOLD_MS = 1200;            // hold the secret spot to allow creating a notebook
+  // The secret way in: hold this spot to open a notebook, tap it three times for the plain chat.
+  const SECRET_SPOT = "clock", SECRET_SPOT_NAME = "the clock";
+  // How the other person is named in Us and the games; each phone can change it in Chat look.
+  const WHO_DEFAULT = "them";
+  const WHO = { her:{ s:"she", o:"her", p:"hers", d:"her", one:true },
+                him:{ s:"he", o:"him", p:"his", d:"his", one:true },
+                them:{ s:"they", o:"them", p:"theirs", d:"their", one:false } };
+  let them = WHO[WHO_DEFAULT];
+  const capW = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const verbW = (one, many) => them.one ? one : many;     // "she picks" but "they pick"
   const MAX_NOTES = 50;
   const PRESENCE_MS = 20000;
   const ACTIVE_WINDOW = 45000;
@@ -3790,7 +3806,7 @@
     // one, the answer box is put away so there is only ever one box on screen.
     if(askingOwnQ){
       const ta = document.createElement("textarea");
-      ta.placeholder = "Ask her something instead";
+      ta.placeholder = "Ask " + them.o + " something instead";
       ta.value = ownQDraft;
       ta.addEventListener("input", () => { ownQDraft = ta.value; });
       host.appendChild(ta);
@@ -3861,13 +3877,14 @@
       if(theirKey){
         const th = document.createElement("div");
         th.className = "their-ans";
-        th.innerHTML = '<span class="who">Her</span>';
+        th.innerHTML = '<span class="who"></span>';
+        th.firstChild.textContent = capW(them.o);
         th.appendChild(document.createTextNode(decShared(answers[theirKey], roomRef + "|" + theirKey)));
         host.appendChild(th);
       }else{
         const w = document.createElement("div");
         w.className = "waiting";
-        w.textContent = "Answered. You will see hers when she answers too.";
+        w.textContent = "Answered. You will see " + them.p + " when " + them.s + " " + verbW("answers", "answer") + " too.";
         host.appendChild(w);
       }
     }
@@ -3918,7 +3935,7 @@
       if(myPick && theirPick){
         const tag = document.createElement("small");
         tag.textContent = (myPick === n ? "you" : "") +
-          (myPick === n && theirPick === n ? " and " : "") + (theirPick === n ? "her" : "");
+          (myPick === n && theirPick === n ? " and " : "") + (theirPick === n ? them.o : "");
         if(tag.textContent) b.appendChild(tag);
       }
       if(!myPick && !pairLoading){
@@ -3939,7 +3956,7 @@
     if(myPick && !theirPick && !askingOwnW){
       const wt = document.createElement("div");
       wt.className = "waiting";
-      wt.textContent = "You picked. Hers shows when she picks.";
+      wt.textContent = "You picked. " + capW(them.p) + " shows when " + them.s + " " + verbW("picks", "pick") + ".";
       host.appendChild(wt);
     }
 
@@ -3967,7 +3984,7 @@
           askingOwnW = false; document.activeElement.blur(); paintUs();
         });
         const go = document.createElement("button");
-        go.className = "btn go"; go.style.flex = "1"; go.textContent = "Ask her this instead";
+        go.className = "btn go"; go.style.flex = "1"; go.textContent = "Ask " + them.o + " this instead";
         const submit = async () => {
           if(go.disabled) return;
           if(!a.value.trim() || !b.value.trim()){ toast("Both options, please."); return; }
@@ -4051,7 +4068,7 @@
 
     const lead = document.createElement("div");
     lead.className = "prompt";
-    lead.textContent = mineRound ? "Your three. Which did she pick as the lie?"
+    lead.textContent = mineRound ? "Your three. Which did " + them.s + " pick as the lie?"
                                  : "Two of these are true. Which one is not?";
     host.appendChild(lead);
 
@@ -4066,8 +4083,8 @@
         const bits = [];
         if(i === round.lie) bits.push("this was the lie");
         if(myGuess === i) bits.push("you guessed this");
-        if(theirGuessKey !== undefined && guesses[theirGuessKey] === i && !mineRound) bits.push("she guessed this");
-        if(mineRound && theirGuessKey !== undefined && guesses[theirGuessKey] === i) bits.push("she guessed this");
+        if(theirGuessKey !== undefined && guesses[theirGuessKey] === i && !mineRound) bits.push(them.s + " guessed this");
+        if(mineRound && theirGuessKey !== undefined && guesses[theirGuessKey] === i) bits.push(them.s + " guessed this");
         tag.textContent = bits.join(" · ");
         if(tag.textContent) b.appendChild(tag);
       }
@@ -4083,9 +4100,9 @@
       const g = theirGuessKey !== undefined ? guesses[theirGuessKey] : undefined;
       const v = document.createElement("div");
       v.className = "verdict";
-      v.innerHTML = g === undefined ? "Waiting for her to guess."
-        : g === round.lie ? "She found it. <b>Caught you.</b>"
-        : "She picked number " + (g + 1) + ". <b>You got away with it.</b>";
+      v.innerHTML = g === undefined ? "Waiting for " + esc(them.o) + " to guess."
+        : g === round.lie ? esc(capW(them.s)) + " found it. <b>Caught you.</b>"
+        : esc(capW(them.s)) + " picked number " + (g + 1) + ". <b>You got away with it.</b>";
       host.appendChild(v);
     }else if(myGuess !== undefined){
       const v = document.createElement("div");
@@ -4134,7 +4151,7 @@
 
     const go = document.createElement("button");
     go.className = "btn go";
-    go.textContent = "Send it to her";
+    go.textContent = "Send it to " + them.o;
     go.addEventListener("click", postRound);
     box.appendChild(go);
     return box;
@@ -4355,7 +4372,7 @@
     const st = gmRead("x");
     if(st === "…"){ host.appendChild(node("div", "waiting", "Opening…")); return; }
     if(!st || typeof st.b !== "string" || st.b.length !== 9){
-      host.appendChild(node("div", "prompt", "Three in a row wins. You start as X and she plays O."));
+      host.appendChild(node("div", "prompt", "Three in a row wins. You start as X and " + them.s + " " + verbW("plays", "play") + " O."));
       host.appendChild(btn("btn go", "Start a game", async (e) => {
         if(tttBusy) return; tttBusy = true; e.currentTarget.disabled = true;
         await gmWrite("x", freshBoard(null)); tttBusy = false;
@@ -4371,13 +4388,13 @@
     const score = node("div", "gscore");
     score.appendChild(node("span", "", "You " + myWins));
     score.appendChild(node("b", "", "Round " + (st.r || 1)));
-    score.appendChild(node("span", "", "Her " + herWins));
+    score.appendChild(node("span", "", capW(them.o) + " " + herWins));
     host.appendChild(score);
 
     const say = st.w === "draw" ? "A draw. Nobody gets the point."
-      : st.w ? (st.w === mine ? "You won this round." : "She won this round.")
+      : st.w ? (st.w === mine ? "You won this round." : capW(them.s) + " won this round.")
       : myTurn ? "Your turn. You are " + mine.toUpperCase() + "."
-      : "Her turn. Her move shows here the moment she plays.";
+      : capW(them.d) + " turn. " + capW(them.d) + " move shows here the moment " + them.s + " " + verbW("plays", "play") + ".";
     host.appendChild(node("div", "verdict", say));
 
     const board = node("div", "ttt" + (st.w ? " over" : ""));
@@ -4451,7 +4468,7 @@
       row.appendChild(c);
     });
     host.appendChild(row);
-    const go = btn("btn go", "Send it to her", async () => {
+    const go = btn("btn go", "Send it to " + them.o, async () => {
       if(quizBusy) return;
       const qq = quizDraft.q.trim(), aa = quizDraft.a.map(x => x.trim());
       if(!qq || aa.some(x => !x)){ toast("The question and all four answers, please."); return; }
@@ -4481,7 +4498,7 @@
     const score = node("div", "gscore");
     score.appendChild(node("span", "", "You " + mineScore.r + "/" + mineScore.t));
     score.appendChild(node("b", "", "right answers"));
-    score.appendChild(node("span", "", "Her " + herScore.r + "/" + herScore.t));
+    score.appendChild(node("span", "", capW(them.o) + " " + herScore.r + "/" + herScore.t));
     host.appendChild(score);
 
     host.appendChild(node("div", "prompt", st.q));
@@ -4502,8 +4519,8 @@
     });
     const v = node("div", "verdict");
     v.textContent = mineQ
-      ? (guessed ? (st.g === st.c ? "She knew it." : "She guessed " + (st.g + 1) + ". Not quite.") : "Waiting for her to guess.")
-      : (guessed ? (st.g === st.c ? "Right. You know her well." : "Not that one. It was " + (st.c + 1) + ".") : "Pick the answer you think is hers.");
+      ? (guessed ? (st.g === st.c ? capW(them.s) + " knew it." : capW(them.s) + " guessed " + (st.g + 1) + ". Not quite.") : "Waiting for " + them.o + " to guess.")
+      : (guessed ? (st.g === st.c ? "Right. You know " + them.o + " well." : "Not that one. It was " + (st.c + 1) + ".") : "Pick the answer you think is " + them.p + ".");
     host.appendChild(v);
     host.appendChild(btn("btn", "Ask a new question", () => { quizComposing = true; paintUs(); }));
   }
@@ -4655,8 +4672,8 @@
       card.appendChild(node("p", "", cardNow.text));
     }else{
       card.appendChild(node("p", "", cardDeck === "td" ? "Pick Truth or Dare to draw a card."
-        : cardDeck === "tot" ? "Draw five quick pairs. She picks one from each."
-        : "Draw a card, then send it to her."));
+        : cardDeck === "tot" ? "Draw five quick pairs. " + capW(them.s) + " " + verbW("picks", "pick") + " one from each."
+        : "Draw a card, then send it to " + them.o + "."));
     }
     host.appendChild(card);
     if(cardNow && cardNow.fresh){
@@ -4674,7 +4691,7 @@
     }else{
       row.appendChild(btn("btn", cardNow ? "Draw another" : "Draw a card", () => draw(cardDeck)));
     }
-    if(cardNow) row.appendChild(btn("btn go", "Send it to her", sendCard));
+    if(cardNow) row.appendChild(btn("btn go", "Send it to " + them.o, sendCard));
     host.appendChild(row);
     host.appendChild(node("div", "waiting", "Cards go into the chat as a normal note, so they vanish by the same rules."));
   }
@@ -5843,8 +5860,13 @@
     ]);
     keyCache.delete(stamp);
     await forgetKey(stamp);
+    const bk = bookKeyOf(roomRef);
+    for(const k of ["cad_photo", "cad_word", "cad_stars", "cad_who"]){
+      const all = load(k, {}) || {};
+      if(all[bk]){ delete all[bk]; store(k, all); }
+    }
     lock();
-    toast(msg || "Notebook erased. Hold the clock to make a new one.");
+    toast(msg || "Notebook erased. Hold " + SECRET_SPOT_NAME + " to make a new one.");
   }
 
   function lock(){
@@ -6093,16 +6115,18 @@
     holdTimer = setTimeout(() => setCreateMode(true), HOLD_MS);
   };
   const cancelHold = () => clearTimeout(holdTimer);
-  el("clock").addEventListener("mousedown", startHold);
-  el("clock").addEventListener("touchstart", startHold, { passive:true });
+  const spot = el(SECRET_SPOT);
+  spot.style.cssText += ";-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;";
+  spot.addEventListener("mousedown", startHold);
+  spot.addEventListener("touchstart", startHold, { passive:true });
   ["mouseup","mouseleave","touchend","touchcancel"].forEach(ev =>
-    el("clock").addEventListener(ev, cancelHold));
+    spot.addEventListener(ev, cancelHold));
 
   // Three quick taps on the clock: the same private search box, but it opens the
   // plain chat. A tap is the click that follows a short press, so it never
   // collides with the hold above.
   let clockTaps = [];
-  el("clock").addEventListener("click", () => {
+  spot.addEventListener("click", () => {
     const now = Date.now();
     clockTaps = clockTaps.filter(t => now - t < 700);
     clockTaps.push(now);
@@ -6112,7 +6136,7 @@
       setCreateMode(true, true);
     }
   });
-  el("clock").addEventListener("contextmenu", (e) => e.preventDefault());
+  spot.addEventListener("contextmenu", (e) => e.preventDefault());
 
   // The phone's back gesture closes the notes rather than leaving the site.
   window.addEventListener("popstate", () => {
@@ -6458,6 +6482,7 @@
     el("lkWordRow").classList.toggle("hidden", !(chat && L.scene === "word"));
     el("lkPhotoRow").classList.toggle("hidden", !(chat && L.scene === "photo"));
     if(document.activeElement !== el("lkWord")) el("lkWord").value = wordNow;
+    if(chat) paintWho();
     Object.keys(LOOK_HOSTS).forEach(k => { if((k !== "notes" && k !== "scene") || chat) lookChips(k); });
     if(!chat){
       el("lookHue").value = String(Math.round(hueOf(load("cad_accent", ACCENTS[0]))));
@@ -7431,21 +7456,28 @@
   });
   // Your word: encrypted with this notebook's key and kept in this browser, like the photo,
   // since it may well be a name.
+  // Small things kept per notebook on this phone, encrypted with its key: cad_<kind>.
+  const keptBind = (kind) => roomRef + "|" + kind;
+  async function loadKept(kind){
+    const blob = (load("cad_" + kind, {}) || {})[bookKeyOf(roomRef)];
+    return blob && key ? await decryptText(key, blob, keptBind(kind)) : null;
+  }
+  async function saveKept(kind, v){
+    if(!key || !roomRef) return false;
+    const all = load("cad_" + kind, {}) || {};
+    all[bookKeyOf(roomRef)] = await encryptText(key, v, keptBind(kind));
+    store("cad_" + kind, all);
+    return true;
+  }
   let wordNow = "us", wordTimer = null;
-  const wordBind = () => roomRef + "|word";
   async function loadWord(){
-    const blob = (load("cad_word", {}) || {})[bookKeyOf(roomRef)];
-    let w = "us";
-    if(blob && key){ const t = await decryptText(key, blob, wordBind()); if(t) w = t; }
+    const w = (await loadKept("word")) || "us";
     wordNow = w;
     desk.setData({ word: w });
     if(document.activeElement !== el("lkWord")) el("lkWord").value = w;
   }
   async function saveWord(w){
-    if(!key || !roomRef) return;
-    const all = load("cad_word", {}) || {};
-    all[bookKeyOf(roomRef)] = await encryptText(key, w, wordBind());
-    store("cad_word", all);
+    if(!await saveKept("word", w)) return;
     wordNow = w;
     desk.setData({ word: w || "us" });
   }
@@ -7454,9 +7486,53 @@
     wordTimer = setTimeout(() => saveWord(el("lkWord").value.trim().slice(0, 24)), 300);
   });
 
+  // What to call them: "her", "him", "them" or "name:<a name>", kept like the word.
+  let whoNow = WHO_DEFAULT, whoTimer = null;
+  function setWho(c){
+    whoNow = c;
+    const n = c.startsWith("name:") ? c.slice(5).trim() : "";
+    them = n ? { s:n, o:n, p:n + "'s", d:n + "'s", one:true } : (WHO[c] || WHO[WHO_DEFAULT]);
+    document.querySelectorAll("[data-who]").forEach(e => { e.textContent = capW(them[e.dataset.who]); });
+  }
+  setWho(WHO_DEFAULT);
+  async function loadWho(){ setWho((await loadKept("who")) || WHO_DEFAULT); paintWho(); }
+  async function saveWho(c){ if(await saveKept("who", c)) setWho(c); paintWho(); }
+  function paintWho(){
+    const host = el("lkWho"), isName = whoNow.startsWith("name:");
+    host.innerHTML = "";
+    for(const [v, label] of [["her","Her"],["him","Him"],["them","Them"],["name","A name"]]){
+      const on = v === "name" ? isName : whoNow === v;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (on ? " on" : "");
+      b.textContent = label;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.addEventListener("click", () => {
+        if(v !== "name"){ saveWho(v); return; }
+        el("lkWhoRow").classList.remove("hidden");
+        el("lkWhoName").focus();
+        const n = el("lkWhoName").value.trim();
+        if(n) saveWho("name:" + n);
+      });
+      host.appendChild(b);
+    }
+    if(document.activeElement !== el("lkWhoName")){
+      el("lkWhoRow").classList.toggle("hidden", !isName);
+      el("lkWhoName").value = isName ? whoNow.slice(5) : "";
+    }
+  }
+  el("lkWhoName").addEventListener("input", () => {
+    clearTimeout(whoTimer);
+    whoTimer = setTimeout(() => {
+      const n = el("lkWhoName").value.trim().slice(0, 20);
+      if(n) saveWho("name:" + n);
+    }, 300);
+  });
+
   function feedScene(L){
     desk.setData({ stars: starsToday() });
     loadWord();
+    loadWho();
     if(L.scene === "countdown") desk.setData({ countdown: countdownText() });
     if(L.scene === "photo") loadPhoto();
   }

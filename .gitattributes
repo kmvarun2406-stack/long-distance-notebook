@@ -1,0 +1,2 @@
+# Keep LF everywhere: the security headers pin the script by its exact bytes.
+* text=auto eol=lf

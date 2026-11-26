@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Room ids and paths are 32 lowercase hex chars (SHA-256 prefixes). Nothing else exists.
+    function okRoom(room) { return room.matches('^[0-9a-f]{32}$'); }
+    function d() { return request.resource.data; }
+    function has(f) { return f in d(); }
+    function changed() { return d().diff(resource.data).affectedKeys(); }
+    function b64(s, max) { return s is string && s.size() > 0 && s.size() <= max && s.matches('^[A-Za-z0-9+/]+={0,2}$'); }
+    function device(s) { return s is string && s.matches('^d_[0-9a-f]{12}$'); }
+    function smallMap(f, max) { return !has(f) || (d()[f] is map && d()[f].size() <= max); }
+
+    // A note: ciphertext + sender + time. Pictures cap at 520000-char data URLs, about 694 KB once encrypted.
+    function noteOk() {
+      return d().keys().hasOnly(['iv', 'ct', 'from', 'ts', 'seenAt', 'img', 'rid', 'h', 'hAt', 'r'])
+        && b64(d().iv, 24) && b64(d().ct, 700000) && device(d().from)
+        && d().ts is timestamp && d().ts <= request.time
+        && (!has('seenAt') || d().seenAt == null || d().seenAt is timestamp)
+        && (!has('img') || d().img == true)
+        && (!has('rid') || (d().rid is string && d().rid.matches('^[A-Za-z0-9]{20}$')))
+        && (!has('h') || d().h == true)
+        && (!has('hAt') || d().hAt is timestamp)
+        && (!has('r') || d().r == null || d().r == 1);
+    }
+
+    function metaOk() {
+      return d().keys().hasOnly(['created', 'fresh', 'expireAt'])
+        && (!has('created') || d().created is timestamp)
+        && (!has('fresh') || d().fresh == true)
+        && (!has('expireAt') || d().expireAt is timestamp);
+    }
+
+    function presenceOk() {
+      return d().keys().hasOnly(['n', 't', 'p', 'fx'])
+        && smallMap('n', 10) && smallMap('t', 10) && smallMap('p', 10) && smallMap('fx', 10);
+    }
+
+    function settingsOk() {
+      return d().keys().hasOnly(['v']) && d().v is map && d().v.size() <= 10
+        && (!('vanish' in d().v) || d().v.vanish is bool)
+        && (!('wipe' in d().v) || d().v.wipe is bool)
+        && (!('cap' in d().v) || d().v.cap is bool)
+        && (!('secs' in d().v) || (d().v.secs is int && d().v.secs > 0 && d().v.secs <= 2592000))
+        && (!('by' in d().v) || device(d().v.by));
+    }
+
+    function extrasOk() {
+      return d().keys().hasOnly(['q', 'w', 'qp', 'wp', 't', 'dd', 'gm'])
+        && smallMap('q', 60) && smallMap('w', 60) && smallMap('qp', 60)
+        && smallMap('wp', 60) && smallMap('t', 10) && smallMap('dd', 60)
+        && smallMap('gm', 10);
+    }
+
+    function isNote(id) { return id.matches('^[A-Za-z0-9]{20}$'); }
+
+    function docOk(id) {
+      return (isNote(id) && noteOk())
+        || (id == '__meta' && metaOk())
+        || (id == '__presence' && presenceOk())
+        || (id == '__settings' && settingsOk())
+        || (id == '__extras' && extrasOk());
+    }
+
+    match /rooms/{room}/notes/{id} {
+      allow get, list, delete: if okRoom(room);
+      allow create: if okRoom(room) && docOk(id);
+      // A sent note's text, sender and time never change: only read / hidden / heart marks may,
+      // and "read" and "hidden" times must be the real server time.
+      allow update: if okRoom(room) && docOk(id) && (!isNote(id) || (
+        changed().hasOnly(['seenAt', 'h', 'hAt', 'r'])
+        && (!('seenAt' in changed()) || d().seenAt == null || d().seenAt == request.time)
+        && (!('hAt' in changed()) || !has('hAt') || d().hAt == request.time)));
+    }
+  }
+}
