@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mood="night" data-3d="full" data-paper="lined" data-hand="on" data-notes="bubbles" data-chatbg="page">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,557 +12,1019 @@
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
 <style>
+  /* =========================================================================
+     Cadence — a notebook lying on a desk.
+     Every colour below is a variable, so the Look panel can repaint the whole
+     site from one place. The chat still reads its own --c-* set, which its
+     settings sheet owns.
+     ========================================================================= */
   :root{
-    --ink:#07080d; --surface:#0e1018; --raise:#151826; --rule:#1b1f2d;
-    --text:#e9ecf5; --muted:#7b86a3; --faint:#4d566d;
-    --cyan:#35e5ff; --magenta:#ff4d9d; --violet:#9b7bff; --mint:#4ade80; --sun:#ffc24d;
-    /* The chat reads only from these, so one panel rethemes all of it. They sit on
-       the root rather than on #app so the settings sheet is themed by them too. */
+    --cyan:#35e5ff;                       /* the accent; applyAccent writes it */
+    --base:15px; --d:1; --r:14px; --spd:1;
+    --ui:"Space Grotesk"; --hand:"Caveat";
+    --ease-out:cubic-bezier(.23,1,.32,1);
+    --ease-io:cubic-bezier(.77,0,.175,1);
+    /* chat defaults, overwritten by applySkin */
     --c-accent:#35e5ff; --c-bg:#07080d; --c-panel:#0e1018; --c-raise:#151826;
     --c-mine:#143d4a; --c-theirs:#151826; --c-text:#e9ecf5; --c-dim:#4d566d;
-    --c-haze:rgba(53,229,255,.10);
-    --c-radius:18px; --c-size:16px;
-    color-scheme: dark;
+    --c-haze:rgba(53,229,255,.10); --c-rule:rgba(255,255,255,.08);
+    --c-radius:18px; --c-size:16px; --c-on-accent:#0b1016;
+    /* old names the script still paints with */
+    --mint:var(--ok); --sun:var(--warn); --magenta:var(--danger); --violet:var(--plan);
   }
+  html[data-mood="night"]{
+    --desk:#1a120c; --desk-2:#0a0706;
+    --paper:#1d1b19; --paper-2:#26231f; --paper-3:#2f2b27; --edge:#3b352f;
+    --line:rgba(236,228,214,.07); --dotc:rgba(236,228,214,.14);
+    --ink:#efe8dc; --ink-2:#b4aa9c; --ink-3:#978e82;
+    --shade:rgba(0,0,0,.62); --scrim:rgba(6,4,3,.66);
+    --hi-text:var(--cyan); --hi-ink:#0b1418;
+    --danger:#ff74ab; --ok:#62d892; --warn:#ffc24d; --plan:#9b7bff;
+    --margin:rgba(255,116,171,.22); --metal-a:#c9c2b8; --metal-b:#5e5952;
+    color-scheme:dark;
+  }
+  html[data-mood="day"]{
+    --desk:#b48f68; --desk-2:#7c5d3e;
+    --paper:#fbfaf6; --paper-2:#f2f0ea; --paper-3:#e7e3da; --edge:#d8d2c6;
+    --line:rgba(36,50,84,.10); --dotc:rgba(36,50,84,.22);
+    --ink:#1c2230; --ink-2:#465063; --ink-3:#5d6678;
+    --shade:rgba(58,36,16,.34); --scrim:rgba(40,28,18,.42);
+    --hi-text:color-mix(in oklab, var(--cyan) 52%, #0d1220); --hi-ink:#0b1418;
+    --danger:#c0175a; --ok:#1d8a4b; --warn:#9a6200; --plan:#6a4bd0;
+    --margin:rgba(192,23,90,.22); --metal-a:#e9e6e0; --metal-b:#8d877d;
+    color-scheme:light;
+  }
+
   *{box-sizing:border-box;}
-  html{-webkit-text-size-adjust:100%;}
+  html{-webkit-text-size-adjust:100%; font-size:var(--base);}
   body{
-    margin:0; background:var(--ink); color:var(--text);
-    font-family:"Space Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-    font-size:15px; line-height:1.45;
+    margin:0; color:var(--ink); min-height:100dvh;
+    font-family:var(--ui),-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    font-size:1rem; line-height:1.5;
     -webkit-tap-highlight-color:transparent; touch-action:manipulation;
     font-variant-numeric:tabular-nums;
+    /* The desk, for when WebGL is off or not there: a lamp pool on wood. */
+    background:
+      radial-gradient(70% 60% at 18% 12%, color-mix(in oklab, #ffcf8a 26%, transparent), transparent 70%),
+      linear-gradient(172deg, var(--desk), var(--desk-2));
+    background-attachment:fixed;
+  }
+  html[data-mood="day"] body{
+    background:
+      radial-gradient(80% 70% at 20% 10%, rgba(255,250,235,.55), transparent 70%),
+      linear-gradient(172deg, var(--desk), var(--desk-2));
   }
   body.noscroll{overflow:hidden;}
-  button,input,select,textarea{font-family:inherit; font-variant-numeric:inherit;}
-  :focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
-  @media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
+  button,input,select,textarea{font-family:inherit; font-variant-numeric:inherit; color:inherit;}
+  button{cursor:pointer;}
+  ::selection{background:color-mix(in oklab, var(--cyan) 38%, transparent); color:var(--ink);}
+  input,textarea{caret-color:var(--hi-text);}
+  :focus-visible{outline:2px solid var(--hi-text); outline-offset:2px; border-radius:6px;}
   .hidden{display:none !important;}
+  svg.i{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8;
+        stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; display:block;}
+  @media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
+  html[data-3d="off"] *{animation-duration:0s !important; transition-duration:0s !important;}
+  html[data-3d="off"] #fx *{animation-duration:revert !important;}
 
-  /* ---------------- page frame ---------------- */
+  /* thin, paper-toned scrollbars */
+  *{scrollbar-width:thin; scrollbar-color:var(--edge) transparent;}
+  ::-webkit-scrollbar{width:8px; height:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--edge); border-radius:8px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+
+  /* ---------------- the desk ---------------- */
+  #desk{
+    position:fixed; inset:0; width:100%; height:100%; z-index:0;
+    pointer-events:none; display:block;
+  }
+  html[data-3d="off"] #desk{display:none;}
+
+  /* paper surfaces: pattern chosen in Look */
+  .paper{
+    background-color:var(--paper);
+    background-image:var(--pattern, none);
+    background-attachment:local;
+  }
+  html[data-paper="lined"]{ --pattern:
+      linear-gradient(to right, transparent 0 calc(44px * var(--d)), var(--margin) calc(44px * var(--d)) calc(45px * var(--d)), transparent calc(45px * var(--d))),
+      repeating-linear-gradient(to bottom, transparent 0 27px, var(--line) 27px 28px); }
+  html[data-paper="dots"]{ --pattern: radial-gradient(circle at 1px 1px, var(--dotc) 1.1px, transparent 1.6px);
+                           --psize: 22px 22px; }
+  html[data-paper="grid"]{ --pattern:
+      linear-gradient(to right, var(--line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+                           --psize: 24px 24px; }
+  html[data-paper="dots"] .paper, html[data-paper="grid"] .paper{background-size:var(--psize);}
+
+  /* ---------------- the notebook (phone: a top-bound notepad) ---------------- */
   .page{
-    display:grid; grid-template-columns:minmax(0,1fr);
-    max-width:1240px; margin:0 auto; padding:0 18px 90px; gap:0;
+    position:relative; z-index:1; min-height:100dvh;
+    display:flex; justify-content:center; align-items:flex-start; gap:34px;
+    padding:22px 10px calc(70px + env(safe-area-inset-bottom,0px));
+    perspective:1900px;
+    overflow-x:hidden; overflow-x:clip;   /* a page mid-turn must never widen the phone */
   }
-  @media(min-width:880px){
-    .page{grid-template-columns:232px minmax(0,1fr); gap:40px; padding:0 30px 60px;}
-    .rail{position:sticky; top:0; align-self:start; height:100vh; padding-top:34px; overflow-y:auto;}
+  .book{
+    position:relative; width:100%; max-width:600px;
+    display:flex; flex-direction:column;
+    border-radius:var(--r);
+    /* the page stack under the top sheet, then the shadow on the desk */
+    box-shadow:
+      0 1px 0 var(--edge), 0 3px 0 var(--paper-3), 0 4px 0 var(--edge),
+      0 6px 0 var(--paper-2), 0 7px 0 var(--edge),
+      0 34px 60px -24px var(--shade), 0 10px 22px -10px var(--shade);
+    padding:30px calc(16px * var(--d)) calc(26px * var(--d));
   }
-  @media(min-width:1220px){
-    .page{grid-template-columns:232px minmax(0,1fr) 290px;}
-    .aside{display:block; position:sticky; top:0; align-self:start; padding-top:34px;}
+  .book.paper{}
+  .spine{
+    position:absolute; left:18px; right:18px; top:-12px; height:34px; z-index:3;
+    pointer-events:none;
   }
-  .aside{display:none;}
+  /* punched holes along the top edge */
+  .spine::before{
+    content:""; position:absolute; left:0; right:0; top:15px; height:12px;
+    background:radial-gradient(circle at 50% 50%, var(--desk-2) 0 4.2px, transparent 4.8px) 0 0 / 23px 12px repeat-x;
+  }
+  /* the wire coils over the edge */
+  .spine::after{
+    content:""; position:absolute; left:0; right:0; top:0; height:22px;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 9px, var(--metal-a) 9px 11px, var(--metal-b) 11px 13.5px, transparent 13.5px 23px);
+    -webkit-mask:linear-gradient(to bottom, transparent 0 2px, #000 2px 100%);
+            mask:linear-gradient(to bottom, transparent 0 2px, #000 2px 100%);
+    border-radius:6px;
+    filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.45));
+  }
+  .leaf{min-width:0;}
+  @media (max-width:879px){
+    .leaf.paper{background:none;}
+    /* no margin rule on the pad: it would run straight through the clock */
+    html[data-paper="lined"] .book.paper{background-image:repeating-linear-gradient(to bottom, transparent 0 27px, var(--line) 27px 28px);}
+  }
+  .rail{order:1; padding-top:4px;}
+  .tabs{order:2;}
+  main.leaf{order:3;}
 
-  /* ---------------- rail ---------------- */
-  .rail{padding-top:26px;}
+  /* ---------------- rail: clock, date, the day ---------------- */
   #clock{
-    font-size:46px; font-weight:600; letter-spacing:-2px; line-height:1;
+    font-size:3.1rem; font-weight:650; letter-spacing:-.045em; line-height:1;
     -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+    width:max-content; cursor:default;
+    /* pressed into the page: a deep letterpress with a lamp highlight */
+    text-shadow:0 1px 0 color-mix(in oklab, var(--ink) 18%, transparent),
+                0 -1px 0 rgba(0,0,0,.35), 0 10px 18px var(--shade);
   }
-  #clock small{font-size:17px; font-weight:500; letter-spacing:-.4px; color:var(--muted); margin-left:4px;}
-  #datum{color:var(--muted); font-size:13px; margin-top:8px;}
-  #runline{color:var(--faint); font-size:12px; margin-top:5px;}
-  #runline b{color:var(--text); font-weight:600;}
+  html[data-mood="day"] #clock{text-shadow:0 1px 0 #fff, 0 6px 10px rgba(58,36,16,.18);}
+  #clock small{font-size:1.1rem; font-weight:500; letter-spacing:-.02em; color:var(--ink-3); margin-left:5px; text-shadow:none;}
+  #datum{color:var(--ink-2); font-size:.87rem; margin-top:9px;}
+  #runline{color:var(--ink-3); font-size:.8rem; margin-top:3px;}
+  #runline b{color:var(--hi-text); font-weight:650;}
   #nextup{
-    margin-top:16px; font-size:13.5px; line-height:1.5;
-    border-left:2px solid var(--cyan); padding-left:11px;
+    margin-top:16px; font-size:.9rem; line-height:1.5;
+    background:color-mix(in oklab, var(--cyan) 13%, transparent);
+    border:1px solid color-mix(in oklab, var(--cyan) 34%, transparent);
+    border-radius:calc(var(--r) * .7); padding:calc(9px * var(--d)) 12px;
   }
-  #nextup.quiet{border-left-color:var(--rule); color:var(--muted);}
-  #nextup b{font-weight:600;}
+  #nextup.quiet{background:transparent; border:1px dashed var(--edge); color:var(--ink-2);}
+  #nextup b{font-weight:650;}
+  #daybar{margin-top:14px;}
+  #daybar .t{display:flex; justify-content:space-between; font-size:.8rem; color:var(--ink-2);}
+  #daybar .t b{color:var(--ink); font-weight:650;}
+  #daybar .track{height:6px; background:var(--paper-3); border-radius:6px; margin-top:7px; overflow:hidden;
+                 box-shadow:inset 0 1px 2px rgba(0,0,0,.25);}
+  #daybar .track i{display:block; height:100%; background:var(--cyan); border-radius:6px;
+                   transition:width calc(.5s * var(--spd)) var(--ease-out);}
+  .lookbtn{
+    margin-top:18px; display:inline-flex; align-items:center; gap:8px;
+    border:1px solid var(--edge); background:var(--paper-2); color:var(--ink-2);
+    border-radius:999px; padding:7px 13px 7px 9px; font-size:.83rem; font-weight:550;
+    transition:transform calc(.16s * var(--spd)) var(--ease-out), border-color .2s, color .2s;
+  }
+  .lookbtn .sw8{width:16px; height:16px; border-radius:50%; background:conic-gradient(from 0deg, #ff6b6b, #ffd86b, #6bff9e, #6bd5ff, #b06bff, #ff6bd0, #ff6b6b);
+                box-shadow:0 0 0 2px var(--paper-2), 0 0 0 3.5px var(--cyan);}
+  .lookbtn:active{transform:scale(.96);}
 
-  nav{display:flex; gap:7px; margin-top:22px; overflow-x:auto; scrollbar-width:none;}
-  nav::-webkit-scrollbar{display:none;}
+  /* ---------------- index tabs ---------------- */
+  .tabs{
+    display:flex; gap:5px; margin:20px calc(-16px * var(--d)) 0; padding:0 calc(16px * var(--d));
+    overflow-x:auto; scrollbar-width:none; border-bottom:1px solid var(--edge);
+  }
+  .tabs::-webkit-scrollbar{display:none;}
   .nav{
-    flex:0 0 auto; border:1px solid var(--rule); background:var(--surface);
-    color:var(--muted); border-radius:10px; padding:8px 13px; font-size:13.5px;
-    cursor:pointer; white-space:nowrap;
+    flex:0 0 auto; position:relative; white-space:nowrap;
+    border:1px solid var(--edge); border-bottom:none; background:var(--paper-2);
+    color:var(--ink-2); border-radius:10px 10px 0 0; padding:9px 14px 8px; font-size:.87rem; font-weight:550;
+    transform:translateY(3px);
+    transition:transform calc(.18s * var(--spd)) var(--ease-out), background .2s, color .2s;
   }
-  .nav.on{background:var(--raise); border-color:#2d3650; color:var(--text); font-weight:500;}
-  @media(min-width:880px){
-    nav{flex-direction:column; gap:3px; margin-top:26px; overflow:visible;}
-    .nav{border:none; background:none; text-align:left; padding:9px 11px; border-radius:9px;}
-    .nav.on{background:var(--raise);}
+  .nav.on{
+    background:var(--paper); color:var(--ink); transform:translateY(1px);
+    box-shadow:inset 0 3px 0 var(--cyan);
+  }
+  @media (hover:hover) and (pointer:fine){
+    .nav:not(.on):hover{transform:translateY(0); color:var(--ink);}
+    .lookbtn:hover{border-color:var(--cyan); color:var(--ink);}
   }
 
-  /* ---------------- main ---------------- */
-  main{padding-top:24px; min-width:0;}
-  @media(min-width:880px){ main{padding-top:34px;} }
+  /* ---------------- main page ---------------- */
+  main{padding-top:calc(20px * var(--d)); min-width:0;}
   .finder{position:relative;}
   .finder svg{
     position:absolute; left:14px; top:50%; transform:translateY(-50%);
-    width:15px; height:15px; stroke:var(--faint); fill:none; stroke-width:2; stroke-linecap:round;
+    width:16px; height:16px; stroke:var(--ink-3); fill:none; stroke-width:2; stroke-linecap:round;
   }
   #q{
-    width:100%; padding:12px 14px 12px 38px; border-radius:12px;
-    border:1px solid var(--rule); background:var(--surface);
-    color:var(--text); font-size:16px;
+    width:100%; padding:12px 14px 12px 40px; border-radius:calc(var(--r) * .8);
+    border:1px solid var(--edge); background:var(--paper-2);
+    color:var(--ink); font-size:max(16px, 1rem);
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.18);
+    transition:border-color .2s, box-shadow .2s;
   }
-  #q::placeholder{color:var(--faint);}
-  #q:focus{outline:none; border-color:var(--cyan);}
+  #q::placeholder{color:var(--ink-3);}
+  #q:focus{outline:none; border-color:var(--cyan); box-shadow:inset 0 1px 3px rgba(0,0,0,.18), 0 0 0 3px color-mix(in oklab, var(--cyan) 22%, transparent);}
 
-  h2{font-size:19px; font-weight:600; letter-spacing:-.5px; margin:26px 0 3px;}
-  .lede{color:var(--muted); font-size:13px; margin-bottom:18px;}
+  h2{font-size:1.4rem; font-weight:650; letter-spacing:-.025em; margin:calc(26px * var(--d)) 0 2px; line-height:1.15;}
+  html[data-hand="on"] h2, html[data-hand="on"] #sheetTitle, html[data-hand="on"] #us h3,
+  html[data-hand="on"] #cfg h3, html[data-hand="on"] #look h3, html[data-hand="on"] .aside h4,
+  html[data-hand="on"] .stkhead b{
+    font-family:var(--hand), var(--ui), cursive; font-weight:700; letter-spacing:0;
+  }
+  html[data-hand="on"] h2{font-size:2.1rem;}
+  .lede{color:var(--ink-2); font-size:.87rem; margin-bottom:calc(18px * var(--d)); max-width:62ch;}
 
   .blank{
-    border:1px solid var(--rule); border-radius:14px; padding:28px 22px;
-    color:var(--muted); font-size:14px; line-height:1.6;
+    border:1.5px dashed var(--edge); border-radius:var(--r); padding:calc(26px * var(--d)) 22px;
+    color:var(--ink-2); font-size:.93rem; line-height:1.6;
+    background:color-mix(in oklab, var(--paper-2) 55%, transparent);
   }
-  .blank b{display:block; color:var(--text); font-size:16px; font-weight:600; margin-bottom:7px;}
+  .blank b{display:block; color:var(--ink); font-size:1.07rem; font-weight:650; margin-bottom:6px;}
 
   .btn{
-    border:1px solid var(--rule); background:var(--surface); color:var(--text);
-    border-radius:11px; padding:11px 16px; font-size:14.5px; font-weight:500; cursor:pointer;
+    border:1px solid var(--edge); background:var(--paper-2); color:var(--ink);
+    border-radius:calc(var(--r) * .75); padding:calc(11px * var(--d)) 16px; font-size:.95rem; font-weight:550;
+    box-shadow:0 1px 0 var(--edge), 0 2px 5px -2px rgba(0,0,0,.35);
+    transition:transform calc(.16s * var(--spd)) var(--ease-out), box-shadow .2s, background .2s;
   }
-  .btn:active{background:var(--raise);}
-  .btn.go{background:var(--cyan); border-color:var(--cyan); color:#032027; font-weight:600;}
-  .btn.quiet{color:var(--muted);}
-  .btn.wipe{border-color:#4a2234; color:#ff7ab0;}
-  .btn.sm{padding:7px 12px; font-size:13px; border-radius:9px;}
+  .btn:active{transform:translateY(1px) scale(.98); box-shadow:0 0 0 var(--edge);}
+  .btn.go{background:var(--cyan); border-color:color-mix(in oklab, var(--cyan) 70%, #000); color:var(--hi-ink); font-weight:650;
+          box-shadow:0 1px 0 color-mix(in oklab, var(--cyan) 60%, #000), 0 6px 14px -6px color-mix(in oklab, var(--cyan) 60%, transparent);}
+  .btn.quiet{color:var(--ink-2); background:transparent; box-shadow:none;}
+  .btn.wipe{border-color:color-mix(in oklab, var(--danger) 45%, transparent); color:var(--danger);}
+  .btn.sm{padding:7px 12px; font-size:.83rem; border-radius:calc(var(--r) * .6);}
+  .btn:disabled{opacity:.55; cursor:default;}
+  @media (hover:hover) and (pointer:fine){
+    .btn:hover{transform:translateY(-1px);}
+    .btn:active{transform:translateY(1px) scale(.98);}
+  }
 
-  /* ---------------- day pills + ruler ---------------- */
-  .days{display:flex; gap:6px; margin-top:20px;}
+  /* ---------------- day pills + timetable ---------------- */
+  .days{display:flex; gap:6px; margin-top:calc(18px * var(--d));}
   .pill{
-    flex:1; border:1px solid var(--rule); background:var(--surface); color:var(--muted);
-    border-radius:11px; padding:9px 2px 8px; cursor:pointer;
-    display:flex; flex-direction:column; align-items:center; gap:7px;
+    flex:1; border:1px solid var(--edge); background:var(--paper-2); color:var(--ink-2);
+    border-radius:calc(var(--r) * .75); padding:9px 2px 8px;
+    display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0;
+    transition:transform calc(.18s * var(--spd)) var(--ease-out), background .2s, border-color .2s;
   }
-  .pill .dd{font-size:11px;}
-  .pill .nn{font-size:16px; font-weight:600; color:var(--text); letter-spacing:-.4px; line-height:1;}
-  .pill .load{width:20px; height:3px; border-radius:2px; background:var(--rule);}
-  .pill.now{border-color:#2a4a58;}
-  .pill.now .dd{color:var(--cyan);}
-  .pill.sel{background:var(--raise); border-color:var(--cyan);}
+  .pill .dd{font-size:.73rem; font-weight:600;}
+  .pill .nn{font-size:1.07rem; font-weight:650; color:var(--ink); letter-spacing:-.02em; line-height:1;}
+  .pill .load{width:20px; height:3px; border-radius:2px; background:var(--edge);}
+  .pill.now .dd{color:var(--hi-text);}
+  .pill.sel{background:color-mix(in oklab, var(--cyan) 16%, var(--paper)); border-color:var(--cyan);
+            transform:translateY(-2px); box-shadow:0 8px 14px -8px var(--shade);}
   .pill.sel .load{background:var(--cyan);}
+  .pill:active{transform:scale(.96);}
 
-  #ruler{position:relative; margin-top:22px;}
+  #ruler{position:relative; margin-top:calc(22px * var(--d));}
   .hour{position:absolute; left:0; right:0; display:flex; align-items:center; gap:10px;}
-  .hour b{flex:0 0 34px; font-size:11px; font-weight:500; color:var(--faint); text-align:right;}
-  .hour i{flex:1; height:1px; background:var(--rule);}
+  .hour b{flex:0 0 34px; font-size:.73rem; font-weight:550; color:var(--ink-3); text-align:right;}
+  .hour i{flex:1; height:1px; background:var(--line); }
   .lane{position:absolute; left:44px; right:0; top:0; bottom:0;}
+  /* A class is a strip of highlighter across the page, in its own colour. */
   .block{
-    position:absolute; border-radius:9px; padding:8px 10px; overflow:hidden;
-    background:var(--surface); border:1px solid var(--rule); border-left-width:3px;
-    cursor:pointer; min-height:30px;
+    --cc:var(--cyan);
+    position:absolute; border-radius:calc(var(--r) * .55); padding:7px 10px; overflow:hidden;
+    background:color-mix(in oklab, var(--cc) 24%, var(--paper));
+    border:1px solid color-mix(in oklab, var(--cc) 55%, transparent);
+    min-height:30px; color:var(--ink);
+    box-shadow:0 6px 12px -8px var(--shade);
+    transition:transform calc(.18s * var(--spd)) var(--ease-out), box-shadow .2s;
   }
-  .block:active{background:var(--raise);}
-  .block.past{opacity:.42;}
-  .block .bt{font-size:13.5px; font-weight:600; line-height:1.25;}
-  .block .bs{font-size:11.5px; color:var(--muted); margin-top:3px; line-height:1.3;}
+  .block:active{transform:scale(.985);}
+  @media (hover:hover) and (pointer:fine){
+    .block:hover{transform:translateY(-2px) rotate(-.25deg); box-shadow:0 12px 18px -10px var(--shade);}
+  }
+  .block.past{opacity:.45;}
+  .block .bt{font-size:.9rem; font-weight:650; line-height:1.25;}
+  .block .bs{font-size:.77rem; color:var(--ink-2); margin-top:2px; line-height:1.3;}
   #nowline{
     position:absolute; left:34px; right:0; height:0; z-index:3;
-    border-top:1px solid var(--cyan); box-shadow:0 0 12px rgba(53,229,255,.6);
+    border-top:2px solid var(--cyan);
   }
   #nowline::before{
-    content:""; position:absolute; left:-4px; top:-4px; width:8px; height:8px;
-    border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan);
+    content:""; position:absolute; left:-5px; top:-6px; width:10px; height:10px;
+    border-radius:50%; background:var(--cyan); box-shadow:0 0 0 3px var(--paper);
   }
-  /* The one animated thing on the page: the line marking right now, breathing.
-     Animating a box-shadow repaints that strip on every frame for as long as the
-     timetable is on screen, so the pulse rides on a pseudo-element's opacity,
-     which the compositor handles without repainting anything. */
   #nowline::after{
-    content:""; position:absolute; left:0; right:0; top:-4px; height:9px;
+    content:""; position:absolute; left:0; right:0; top:-5px; height:9px;
     background:radial-gradient(60% 100% at 50% 50%, var(--cyan), transparent 75%);
-    opacity:.35; animation:nowpulse 3.8s ease-in-out infinite;
+    opacity:.3; animation:nowpulse 3.8s ease-in-out infinite;
   }
-  @keyframes nowpulse{0%,100%{opacity:.25;} 50%{opacity:.7;}}
-
+  @keyframes nowpulse{0%,100%{opacity:.2;} 50%{opacity:.55;}}
   .clash{
-    border:1px solid #4a2234; background:rgba(255,77,157,.07); color:#ff9ac5;
-    border-radius:11px; padding:10px 13px; font-size:12.5px; margin-top:18px;
+    border:1px solid color-mix(in oklab, var(--danger) 45%, transparent);
+    background:color-mix(in oklab, var(--danger) 12%, var(--paper)); color:var(--danger);
+    border-radius:calc(var(--r) * .7); padding:9px 12px; font-size:.83rem; margin-top:18px;
   }
-
-  #daybar{margin-top:16px;}
-  #daybar .t{display:flex; justify-content:space-between; font-size:12px; color:var(--muted);}
-  #daybar .t b{color:var(--text); font-weight:600;}
-  #daybar .track{height:4px; background:var(--rule); border-radius:3px; margin-top:7px; overflow:hidden;}
-  #daybar .track i{display:block; height:100%; background:var(--cyan); border-radius:3px; transition:width .5s;}
-
-  #accents{display:flex; gap:9px; margin-top:22px; align-items:center;}
-  #accents span{color:var(--faint); font-size:11.5px; margin-right:2px;}
-  #accents button{
-    width:16px; height:16px; border-radius:50%; border:2px solid transparent;
-    cursor:pointer; padding:0;
-  }
-  #accents button.on{border-color:var(--text);}
 
   /* ---------------- rows ---------------- */
-  .entry{display:flex; gap:14px; padding:14px 0; border-bottom:1px solid var(--rule);}
-  .when{flex:0 0 54px; text-align:right; font-size:12px; color:var(--muted); line-height:1.3;}
-  .when b{display:block; font-size:17px; font-weight:600; color:var(--text); letter-spacing:-.4px;}
-  .when.hot, .when.hot b{color:var(--magenta);}
+  .entry{display:flex; gap:14px; padding:calc(13px * var(--d)) 0; border-bottom:1px solid var(--line); align-items:flex-start;}
+  .when{flex:0 0 54px; text-align:right; font-size:.8rem; color:var(--ink-2); line-height:1.3;}
+  .when b{display:block; font-size:1.13rem; font-weight:650; color:var(--ink); letter-spacing:-.02em;}
+  .when.hot, .when.hot b{color:var(--danger);}
   .entry .body{flex:1; min-width:0;}
-  .entry .et{font-size:14.5px; line-height:1.35;}
-  .entry .es{font-size:12px; color:var(--faint); margin-top:4px;}
-  .entry.struck .et{color:var(--faint); text-decoration:line-through;}
+  .entry .et{font-size:.97rem; line-height:1.35; overflow-wrap:anywhere;}
+  .entry .es{font-size:.8rem; color:var(--ink-3); margin-top:3px;}
+  .entry.struck .et{color:var(--ink-3); text-decoration:line-through; text-decoration-thickness:2px;
+                    text-decoration-color:color-mix(in oklab, var(--cyan) 70%, transparent);}
   .tick{
-    flex:0 0 20px; width:20px; height:20px; border:1.5px solid var(--rule);
-    border-radius:7px; position:relative; cursor:pointer; margin-top:2px;
+    flex:0 0 22px; width:22px; height:22px; border:1.6px solid var(--ink-3);
+    border-radius:6px; position:relative; margin-top:1px; background:var(--paper);
+    transition:background .2s, border-color .2s, transform calc(.16s * var(--spd)) var(--ease-out);
   }
-  .struck .tick{background:var(--mint); border-color:var(--mint);}
+  .tick:active{transform:scale(.9);}
+  .struck .tick{background:var(--ok); border-color:var(--ok);}
   .struck .tick::after{
-    content:""; position:absolute; left:6px; top:2.5px; width:5px; height:10px;
-    border-right:2px solid #04210e; border-bottom:2px solid #04210e; transform:rotate(42deg);
+    content:""; position:absolute; left:6.5px; top:2.5px; width:5px; height:10px;
+    border-right:2.2px solid #04210e; border-bottom:2.2px solid #04210e; transform:rotate(42deg);
   }
   .kill{
-    flex:0 0 auto; border:none; background:none; color:var(--faint);
-    font-size:17px; cursor:pointer; padding:2px 4px; line-height:1;
+    flex:0 0 auto; border:none; background:none; color:var(--ink-3);
+    font-size:1.2rem; padding:2px 6px; line-height:1; border-radius:6px;
   }
+  .kill:active{color:var(--danger);}
   .compose{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
-  .compose input, .compose select{
-    border:1px solid var(--rule); background:var(--surface); color:var(--text);
-    border-radius:11px; padding:11px 13px; font-size:16px; min-width:0;
+  .compose input, .compose select, .fld input, .fld select, .inputs input, .inputs select{
+    border:1px solid var(--edge); background:var(--paper-2); color:var(--ink);
+    border-radius:calc(var(--r) * .75); padding:calc(11px * var(--d)) 13px; font-size:max(16px, 1rem); min-width:0;
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.16);
   }
   .compose input[type="text"]{flex:1 1 170px;}
-  .compose input:focus, .compose select:focus{outline:none; border-color:var(--cyan);}
+  .compose input:focus, .compose select:focus, .fld input:focus, .fld select:focus,
+  .inputs input:focus, .inputs select:focus{outline:none; border-color:var(--cyan);}
 
   /* ---------------- attendance ---------------- */
-  .sub{border-bottom:1px solid var(--rule); padding:16px 0;}
+  .sub{border-bottom:1px solid var(--line); padding:calc(16px * var(--d)) 0;}
   .sub .line{display:flex; align-items:baseline; gap:10px;}
-  .sub .nm{flex:1; min-width:0; font-size:15px; font-weight:600;}
-  .sub .pc{font-size:21px; font-weight:600; letter-spacing:-.6px;}
-  .pc.ok{color:var(--mint);} .pc.edge{color:var(--sun);} .pc.bad{color:var(--magenta);}
-  .sub .meter{height:5px; border-radius:3px; background:var(--rule); margin:10px 0 9px; position:relative;}
-  .sub .meter i{display:block; height:100%; border-radius:3px;}
-  .sub .meter u{
-    position:absolute; top:-3px; width:1px; height:11px; background:var(--muted);
-    text-decoration:none;
-  }
-  .sub .say{color:var(--muted); font-size:12.5px;}
-  .sub .say.warn{color:var(--magenta);}
-  .sub .acts{display:flex; gap:7px; margin-top:11px; align-items:center;}
+  .sub .nm{flex:1; min-width:0; font-size:1rem; font-weight:650; overflow-wrap:anywhere;}
+  .sub .pc{font-size:1.4rem; font-weight:650; letter-spacing:-.03em;}
+  .pc.ok{color:var(--ok);} .pc.edge{color:var(--warn);} .pc.bad{color:var(--danger);}
+  .sub .meter{height:8px; border-radius:8px; background:var(--paper-3); margin:10px 0 9px; position:relative;
+              box-shadow:inset 0 1px 2px rgba(0,0,0,.25);}
+  .sub .meter i{display:block; height:100%; border-radius:8px;}
+  .sub .meter u{position:absolute; top:-3px; width:2px; height:14px; background:var(--ink-2); text-decoration:none; border-radius:2px;}
+  .sub .say{color:var(--ink-2); font-size:.83rem;}
+  .sub .say.warn{color:var(--danger);}
+  .sub .acts{display:flex; gap:7px; margin-top:11px; align-items:center; flex-wrap:wrap;}
   .sub .acts .sp{flex:1;}
 
-  /* ---------------- focus ---------------- */
-  .timer{text-align:center; padding:26px 0 8px;}
+  /* ---------------- focus: the one big 3D numeral ---------------- */
+  .timer{text-align:center; padding:calc(26px * var(--d)) 0 8px;}
   #dial{
-    font-size:68px; font-weight:600; letter-spacing:-3px; line-height:1;
+    font-size:clamp(4.2rem, 17vw, 6rem); font-weight:700; letter-spacing:-.045em; line-height:1;
+    display:inline-block;
+    /* extruded, as if cut out of card and stood on the page */
+    text-shadow:
+      0 1px 0 color-mix(in oklab, var(--ink) 70%, var(--paper-3)),
+      0 2px 0 color-mix(in oklab, var(--ink) 55%, var(--paper-3)),
+      0 3px 0 color-mix(in oklab, var(--ink) 40%, var(--paper-3)),
+      0 4px 0 color-mix(in oklab, var(--ink) 30%, var(--paper-3)),
+      0 5px 0 var(--edge), 0 14px 22px var(--shade);
+    transform:perspective(600px) rotateX(14deg);
   }
-  #dial.run{color:var(--cyan);}
-  #phase{color:var(--muted); font-size:13px; margin-top:10px;}
+  #dial.run{color:var(--hi-text);}
+  html[data-3d="off"] #dial{transform:none;}
+  #phase{color:var(--ink-2); font-size:.87rem; margin-top:14px;}
   .timerbtns{display:flex; gap:9px; justify-content:center; margin-top:22px; flex-wrap:wrap;}
-  #doneToday{color:var(--faint); font-size:12.5px; text-align:center; margin-top:20px;}
+  #doneToday{color:var(--ink-3); font-size:.83rem; text-align:center; margin-top:20px;}
 
-  /* ---------------- tools ---------------- */
-  .tool{border:1px solid var(--rule); border-radius:14px; padding:16px; margin-bottom:12px;}
-  .tool h3{margin:0 0 4px; font-size:15px; font-weight:600;}
-  .tool p{margin:0 0 13px; color:var(--faint); font-size:12px;}
-  .inputs{display:flex; gap:9px; flex-wrap:wrap;}
-  .inputs label{flex:1 1 92px; color:var(--muted); font-size:12px;}
-  .inputs input, .inputs select{
-    display:block; width:100%; margin-top:6px; border:1px solid var(--rule);
-    background:var(--raise); color:var(--text); border-radius:9px;
-    padding:10px 11px; font-size:16px;
+  /* ---------------- tools: index cards ---------------- */
+  .tool{
+    border:1px solid var(--edge); border-radius:calc(var(--r) * .6); padding:calc(15px * var(--d)) 16px;
+    margin-bottom:14px; background:var(--paper-2);
+    background-image:linear-gradient(to bottom, transparent 0 46px, color-mix(in oklab, var(--danger) 30%, transparent) 46px 47px, transparent 47px);
+    box-shadow:0 10px 18px -14px var(--shade);
   }
-  .inputs input:focus, .inputs select:focus{outline:none; border-color:var(--cyan);}
-  .out{margin-top:13px; font-size:14px; color:var(--muted); min-height:21px;}
-  .out b{color:var(--text); font-size:19px; font-weight:600; letter-spacing:-.4px;}
-  .caution{color:var(--faint); font-size:12px; line-height:1.55; margin-top:18px;}
+  .tool h3{margin:0 0 4px; font-size:1rem; font-weight:650;}
+  .tool p{margin:0 0 15px; color:var(--ink-3); font-size:.8rem;}
+  .inputs{display:flex; gap:9px; flex-wrap:wrap;}
+  .inputs label{flex:1 1 92px; color:var(--ink-2); font-size:.8rem;}
+  .inputs input, .inputs select{display:block; width:100%; margin-top:6px; background:var(--paper);}
+  .out{margin-top:13px; font-size:.93rem; color:var(--ink-2); min-height:21px;}
+  .out b{color:var(--ink); font-size:1.27rem; font-weight:650; letter-spacing:-.02em;}
+  .caution{color:var(--ink-3); font-size:.8rem; line-height:1.55; margin-top:18px; max-width:62ch;}
 
   /* ---------------- load ---------------- */
   .figures{display:flex; gap:26px; flex-wrap:wrap;}
   .fig{min-width:94px;}
-  .fig b{display:block; font-size:30px; font-weight:600; letter-spacing:-1.2px; line-height:1;}
-  .fig b.lit{color:var(--cyan);}
-  .fig span{display:block; color:var(--muted); font-size:12.5px; margin-top:7px;}
+  .fig b{display:block; font-size:2rem; font-weight:700; letter-spacing:-.04em; line-height:1;}
+  .fig b.lit{color:var(--hi-text);}
+  .fig span{display:block; color:var(--ink-2); font-size:.83rem; margin-top:7px;}
   .spread{margin-top:30px;}
   .spread .r{display:flex; align-items:center; gap:12px; padding:7px 0;}
-  .spread .r span{flex:0 0 32px; color:var(--muted); font-size:12px;}
-  .spread .r i{height:7px; border-radius:4px; background:var(--violet); min-width:3px; display:block;}
-  .spread .r em{color:var(--faint); font-size:11.5px; font-style:normal;}
+  .spread .r span{flex:0 0 32px; color:var(--ink-2); font-size:.8rem;}
+  .spread .r i{height:9px; border-radius:9px; background:var(--cyan); min-width:3px; display:block; opacity:.85;}
+  .spread .r em{color:var(--ink-3); font-size:.77rem; font-style:normal;}
 
-  /* ---------------- aside ---------------- */
-  .aside h4{margin:0 0 10px; font-size:13px; font-weight:600; color:var(--muted);}
-  .aside .card{border:1px solid var(--rule); border-radius:13px; padding:14px; margin-bottom:14px;}
-  .aside .mini{display:flex; gap:10px; padding:7px 0; font-size:13px;}
-  .aside .mini b{flex:0 0 42px; color:var(--text); font-weight:600; text-align:right;}
-  .aside .mini b.hot{color:var(--magenta);}
-  .aside .mini span{flex:1; min-width:0; color:var(--muted);}
-  .aside .none{color:var(--faint); font-size:12.5px;}
+  /* ---------------- aside: sticky notes on the desk ---------------- */
+  .aside{display:none;}
+  .aside h4{margin:0 0 8px; font-size:.87rem; font-weight:700; color:#3a2f12;}
+  html[data-hand="on"] .aside h4{font-size:1.35rem; line-height:1;}
+  .aside .card{
+    position:relative; color:#2b2410; border-radius:3px 3px 6px 6px;
+    padding:20px 16px 18px; margin-bottom:26px;
+    background:linear-gradient(170deg, #fff1a6, #f6df7c);
+    box-shadow:0 1px 1px rgba(0,0,0,.12), 0 18px 24px -14px var(--shade), 0 4px 8px -4px rgba(0,0,0,.3);
+    transform:rotate(-1.6deg);
+    transition:transform calc(.25s * var(--spd)) var(--ease-out);
+  }
+  .aside .card:nth-child(2){transform:rotate(1.3deg); background:linear-gradient(170deg, #ffd3e6, #f7b6d2);}
+  .aside .card::before{          /* a strip of tape */
+    content:""; position:absolute; top:-9px; left:50%; width:74px; height:20px; margin-left:-37px;
+    background:rgba(255,255,255,.42); transform:rotate(-3deg);
+    box-shadow:0 1px 2px rgba(0,0,0,.12);
+  }
+  @media (hover:hover) and (pointer:fine){
+    .aside .card:hover{transform:rotate(0deg) translateY(-3px);}
+  }
+  .aside .mini{display:flex; gap:10px; padding:5px 0; font-size:.87rem;}
+  .aside .mini b{flex:0 0 44px; font-weight:700; text-align:right;}
+  .aside .mini b.hot{color:#b0124f;}
+  .aside .mini span{flex:1; min-width:0; color:#4a3f22; overflow-wrap:anywhere;}
+  .aside .none{color:#6d5f35; font-size:.83rem;}
 
-  /* ---------------- editor sheet ---------------- */
-  #sheetwrap{
-    position:fixed; inset:0; background:rgba(3,4,8,.76); z-index:60;
+  /* ---------------- laptop: an open notebook, two pages and a spine ---------------- */
+  @media (min-width:880px){
+    body:not(.noscroll){overflow:hidden;}
+    .page{height:100dvh; min-height:0; align-items:center; padding:24px 24px; gap:40px;}
+    .book{
+      display:grid; grid-template-columns:minmax(240px, 300px) 30px minmax(0, 1fr);
+      max-width:1120px; height:calc(100dvh - 48px); max-height:980px;
+      background:none !important; box-shadow:none; padding:0; border-radius:0;
+      margin-right:96px;                   /* room for the tabs */
+    }
+    .book > .rail, .book > .spine, .book > main.leaf{grid-row:1;}
+    .leaf{
+      position:relative; z-index:1; height:100%; overflow-y:auto; overscroll-behavior:contain;
+      background-color:var(--paper);
+    }
+    .rail{
+      order:0; grid-column:1; padding:34px 26px 26px;
+      border-radius:var(--r) 4px 4px var(--r);
+      box-shadow:
+        -1px 0 0 var(--edge), -3px 1px 0 var(--paper-3), -4px 1px 0 var(--edge),
+        -6px 2px 0 var(--paper-2), -7px 2px 0 var(--edge),
+        -10px 30px 50px -22px var(--shade);
+    }
+    main.leaf{
+      order:0; grid-column:3; padding:34px clamp(22px, 3vw, 44px) 40px;
+      border-radius:4px var(--r) var(--r) 4px;
+      box-shadow:
+        1px 0 0 var(--edge), 3px 1px 0 var(--paper-3), 4px 1px 0 var(--edge),
+        6px 2px 0 var(--paper-2), 7px 2px 0 var(--edge),
+        10px 30px 50px -22px var(--shade);
+    }
+    /* The rail's paper has no lines: it is the inside cover. */
+    .rail.paper{background-image:none;}
+    .spine{
+      position:relative; inset:auto; grid-column:2; height:100%; z-index:2;
+      background:linear-gradient(to right, color-mix(in oklab, var(--paper) 70%, #000), var(--paper) 40%, var(--paper) 60%, color-mix(in oklab, var(--paper) 70%, #000));
+    }
+    .spine::before{             /* the gutter shadow falling on both pages */
+      content:""; position:absolute; top:0; bottom:0; left:-46px; right:-46px; height:auto;
+      background:linear-gradient(to right, transparent, rgba(0,0,0,.22) 42%, rgba(0,0,0,.32) 50%, rgba(0,0,0,.22) 58%, transparent);
+      pointer-events:none; z-index:2;
+    }
+    html[data-mood="day"] .spine::before{opacity:.45;}
+    .spine::after{              /* rings */
+      left:3px; right:3px; top:18px; bottom:18px; height:auto; border-radius:0;
+      -webkit-mask:none; mask:none;
+      background:repeating-linear-gradient(to bottom, transparent 0 16px,
+        var(--metal-b) 16px 17px, var(--metal-a) 17px 21px, var(--metal-b) 21px 23px, transparent 23px 38px);
+      border-radius:12px; z-index:3;
+    }
+    .tabs{
+      position:absolute; left:100%; top:56px; z-index:0;
+      flex-direction:column; gap:6px; margin:0; padding:0; border:none; overflow:visible;
+    }
+    .nav{
+      text-align:left; width:118px; margin-left:-20px; padding:11px 14px 11px 30px;
+      border:1px solid var(--edge); border-left:none; border-radius:0 12px 12px 0;
+      transform:translateX(0);
+      box-shadow:6px 8px 14px -10px var(--shade);
+      background:color-mix(in oklab, var(--paper-2) 88%, var(--cyan));
+    }
+    .nav.on{transform:translateX(10px); box-shadow:inset 0 0 0 transparent, 8px 10px 16px -10px var(--shade);
+            background:var(--paper); color:var(--ink);}
+    .nav.on::before{content:""; position:absolute; left:18px; top:50%; width:6px; height:6px; margin-top:-3px; border-radius:50%; background:var(--cyan);}
+    @media (hover:hover) and (pointer:fine){
+      .nav:not(.on):hover{transform:translateX(5px);}
+    }
+    #clock{font-size:3.5rem;}
+    .lede{font-size:.9rem;}
+  }
+  @media (min-width:1240px){
+    .book{margin-right:110px;}
+    .aside{display:block; flex:0 0 250px; align-self:center; padding-top:10px;}
+  }
+
+  /* the turning page */
+  .turn{
+    position:absolute; z-index:6; pointer-events:none;
+    background-color:var(--paper);
+    border-radius:4px var(--r) var(--r) 4px;
+    backface-visibility:hidden;
+  }
+  .turn::after{content:""; position:absolute; inset:0; border-radius:inherit;
+    background:linear-gradient(to right, rgba(0,0,0,.28), transparent 35%, rgba(255,255,255,.05) 70%, rgba(0,0,0,.12));}
+
+  /* ---------------- sheets: class editor, Us, chat settings, Look ---------------- */
+  #sheetwrap, #cfgwrap, #uswrap, #lookwrap{
+    position:fixed; inset:0; background:var(--scrim);
     display:flex; align-items:flex-end; justify-content:center;
+    perspective:1400px;
   }
-  #sheet{
-    width:100%; max-width:560px; background:var(--surface);
-    border-top:1px solid var(--rule); border-radius:20px 20px 0 0;
+  #sheetwrap{z-index:60;}
+  #uswrap{z-index:75;}
+  #cfgwrap{z-index:76;}
+  #lookwrap{z-index:77;}
+  #sheet, #cfg, #us, #look{
+    width:100%; max-width:560px;
+    border-radius:20px 20px 0 0; border:1px solid var(--edge); border-bottom:none;
     padding:22px 18px calc(22px + env(safe-area-inset-bottom,0px));
-    max-height:92vh; overflow-y:auto;
+    max-height:90vh; max-height:90dvh; overflow-y:auto; overscroll-behavior:contain;
+    box-shadow:0 -20px 50px -20px var(--shade);
+    transform-origin:50% 100%;
+    animation:hingeUp calc(.36s * var(--spd)) var(--ease-out) both;
   }
-  @media(min-width:880px){
-    #sheetwrap{align-items:center;}
-    #sheet{border-radius:18px; border:1px solid var(--rule);}
+  #sheet, #look:not(.chat){background-color:var(--paper); color:var(--ink);}
+  /* Chat look wears the chat's own colours, like chat settings */
+  #look.chat{background-color:var(--c-panel); color:var(--c-text); border-color:var(--c-rule);}
+  #look.chat .btn{background:var(--c-raise); border-color:var(--c-rule); color:var(--c-text); box-shadow:none;}
+  #look.chat .btn.quiet{background:transparent; color:color-mix(in oklab, var(--c-text) 70%, var(--c-panel));}
+  #look.chat .btn.go{background:var(--c-accent); border-color:var(--c-accent); color:var(--c-on-accent);}
+  #look.chat .gn, #look.chat .cfgsub{color:color-mix(in oklab, var(--c-text) 62%, var(--c-panel));}
+  @keyframes hingeUp{
+    from{transform:rotateX(-18deg) translateY(60px); opacity:0;}
+    to{transform:none; opacity:1;}
   }
-  #sheetTitle{font-size:19px; font-weight:600; letter-spacing:-.4px; margin-bottom:18px;}
+  html[data-3d="light"] #sheet, html[data-3d="light"] #cfg,
+  html[data-3d="light"] #us, html[data-3d="light"] #look{animation-name:fadeUp;}
+  @keyframes fadeUp{from{transform:translateY(24px); opacity:0;} to{transform:none; opacity:1;}}
+  @media (min-width:880px){
+    #sheetwrap, #cfgwrap, #uswrap, #lookwrap{align-items:center;}
+    #sheet, #cfg, #us, #look{border-radius:18px; border:1px solid var(--edge); max-height:88vh;
+      transform-origin:50% 0; box-shadow:0 30px 70px -24px var(--shade);}
+    @keyframes hingeUp{
+      from{transform:rotateX(16deg) translateY(-18px) scale(.97); opacity:0;}
+      to{transform:none; opacity:1;}
+    }
+  }
+  #sheetTitle{font-size:1.27rem; font-weight:650; letter-spacing:-.02em; margin-bottom:18px;}
+  html[data-hand="on"] #sheetTitle{font-size:1.9rem; margin-bottom:12px;}
   .fld{margin-bottom:13px;}
-  .fld label{display:block; color:var(--muted); font-size:12.5px; margin-bottom:7px;}
-  .fld input, .fld select{
-    width:100%; border:1px solid var(--rule); background:var(--raise); color:var(--text);
-    border-radius:11px; padding:12px 13px; font-size:16px;
-  }
-  .fld input:focus, .fld select:focus{outline:none; border-color:var(--cyan);}
+  .fld label{display:block; color:var(--ink-2); font-size:.83rem; margin-bottom:7px;}
+  .fld input, .fld select{width:100%;}
   .pair{display:flex; gap:11px;}
-  .pair .fld{flex:1;}
-  #swatches{display:flex; gap:10px;}
-  .sw{width:32px; height:32px; border-radius:10px; cursor:pointer; border:2px solid transparent;}
-  .sw.on{border-color:var(--text);}
+  .pair .fld{flex:1; min-width:0;}
+  #swatches{display:flex; gap:10px; flex-wrap:wrap;}
+  .sw{width:34px; height:34px; border-radius:10px; border:2px solid transparent; box-shadow:0 4px 8px -4px var(--shade);
+      transition:transform calc(.16s * var(--spd)) var(--ease-out);}
+  .sw.on{border-color:var(--ink); transform:translateY(-2px);}
   .sheetbtns{display:flex; gap:9px; margin-top:20px;}
   .sheetbtns .btn{flex:1;}
 
-  /* ---------------- notes ---------------- */
+  /* =========================================================================
+     The chat: the back pages of the notebook
+     ========================================================================= */
   #app{
+    --col:min(680px, 100%);
     position:fixed; left:0; top:0; width:100%; height:100vh; height:100dvh;
     display:flex; flex-direction:column; color:var(--c-text); z-index:70;
-    /* The accent haze is part of the background itself — one paint, no extra
-       element, nothing that can overlap the header or cost a frame. */
-    background:radial-gradient(120% 55% at 50% 0%, var(--c-haze), transparent 72%),
-               var(--c-bg);
+    background:transparent;
   }
-  #app header{
-    flex:0 0 auto; background:var(--c-panel); border-bottom:1px solid var(--rule);
-    /* The bar spans the window but its contents line up with the messages, which
-       sit in a 620px column. Without this the header drifted to the far edges on
-       a laptop while the conversation stayed in the middle. */
-    padding:calc(12px + env(safe-area-inset-top,0px))
-            max(16px, calc((100% - 620px) / 2)) 12px;
-    display:flex; align-items:center; gap:9px;
+  /* each band of the chat is a strip of the same page, so together they read
+     as one sheet standing on the desk */
+  #app > header, #ruleNote, #log, #belowWrap, #typingLine, #replybar, #quick, #stickers, #composer{
+    width:var(--col); margin-left:auto; margin-right:auto; background-color:var(--c-bg);
   }
-  #app header .grow{flex:1; min-width:0; font-size:15px; font-weight:600;}
-  #statusLine{display:block; color:var(--c-dim); font-weight:400; font-size:11.5px; margin-top:2px;}
+  /* the chat page: its own pattern, drawn in the theme's own line colour */
+  html[data-chatbg="page"] #log{
+    background-image:radial-gradient(120% 40% at 50% 0%, var(--c-haze), transparent 70%), var(--cpat, none);
+    background-size:var(--cps, auto);
+    background-attachment:local;
+  }
+  html[data-paper="lined"] #app{--cpat:repeating-linear-gradient(to bottom, transparent 0 31px, var(--c-rule) 31px 32px); --cps:auto, auto;}
+  html[data-paper="dots"] #app{--cpat:radial-gradient(circle at 1px 1px, var(--c-rule) 1.3px, transparent 1.8px); --cps:auto, 22px 22px;}
+  html[data-paper="grid"] #app{--cpat:linear-gradient(to right, var(--c-rule) 1px, transparent 1px), linear-gradient(to bottom, var(--c-rule) 1px, transparent 1px); --cps:auto, 24px 24px, 24px 24px;}
+  html[data-paper="plain"] #app{--cpat:none; --cps:auto;}
+
+  /* ---- a scene behind the chat: the notes float over it ---- */
+  html[data-scene]:not([data-scene="desk"]) #app{
+    --scene-ink:rgba(255,242,247,.78); --scene-soft:rgba(255,242,247,.55);
+    background:none;
+  }
+  html[data-scenetone="light"][data-scene]:not([data-scene="desk"]) #app{--scene-ink:rgba(52,24,38,.82); --scene-soft:rgba(52,24,38,.6);}
+  html[data-scene]:not([data-scene="desk"]) #log,
+  html[data-scene]:not([data-scene="desk"]) #ruleNote,
+  html[data-scene]:not([data-scene="desk"]) #typingLine,
+  html[data-scene]:not([data-scene="desk"]) #replybar,
+  html[data-scene]:not([data-scene="desk"]) #quick{
+    background:none !important; box-shadow:none !important;
+  }
+  /* header and the write box: frosted strips of the theme's own panel */
+  html[data-scene]:not([data-scene="desk"]) #app > header,
+  html[data-scene]:not([data-scene="desk"]) #composer,
+  html[data-scene]:not([data-scene="desk"]) #stickers{
+    background-color:color-mix(in oklab, var(--c-panel) 62%, transparent) !important;
+    -webkit-backdrop-filter:blur(14px) saturate(1.25); backdrop-filter:blur(14px) saturate(1.25);
+    border-color:transparent; box-shadow:none !important;
+  }
+  html[data-scene]:not([data-scene="desk"]) #stickers{background-image:none;}
+  html[data-scene]:not([data-scene="desk"]) #ruleNote,
+  html[data-scene]:not([data-scene="desk"]) .bmeta,
+  html[data-scene]:not([data-scene="desk"]) #logEmpty{color:var(--scene-ink); text-shadow:0 1px 6px rgba(0,0,0,.25);}
+  html[data-scenetone="light"] #ruleNote, html[data-scenetone="light"] .bmeta,
+  html[data-scenetone="light"] #logEmpty{text-shadow:0 1px 6px rgba(255,255,255,.5);}
+  html[data-scene]:not([data-scene="desk"]) .quote{color:var(--scene-ink); background:color-mix(in oklab, var(--c-panel) 45%, transparent);}
+  html[data-scene]:not([data-scene="desk"]) #quick button{background:color-mix(in oklab, var(--c-raise) 70%, transparent); border-color:transparent;}
+  /* bubbles lift a little off the scene */
+  html[data-scene]:not([data-scene="desk"]) .mine .bubble{box-shadow:0 6px 16px -8px rgba(0,0,0,.55);}
+  html[data-scene]:not([data-scene="desk"]) .theirs .bubble{box-shadow:0 6px 16px -8px rgba(0,0,0,.45);}
+  html[data-notes="ink"][data-scene]:not([data-scene="desk"]) .bubble{text-shadow:0 1px 6px rgba(0,0,0,.4);}
+  @media (min-width:700px){
+    html[data-scene]:not([data-scene="desk"]) #app > header, html[data-scene]:not([data-scene="desk"]) #ruleNote,
+    html[data-scene]:not([data-scene="desk"]) #log, html[data-scene]:not([data-scene="desk"]) #belowWrap,
+    html[data-scene]:not([data-scene="desk"]) #typingLine, html[data-scene]:not([data-scene="desk"]) #replybar,
+    html[data-scene]:not([data-scene="desk"]) #quick, html[data-scene]:not([data-scene="desk"]) #stickers,
+    html[data-scene]:not([data-scene="desk"]) #composer{box-shadow:none !important;}
+    html[data-scene]:not([data-scene="desk"]) #composer{border-radius:0 0 16px 16px;}
+  }
+  /* 3D off: the same moods, as still gradients */
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="sky"] #app{background:radial-gradient(60% 40% at 50% 30%, rgba(255,110,170,.18), transparent 70%), linear-gradient(180deg,#05061a,#1d0c2a);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="bokeh"] #app{background:radial-gradient(40% 30% at 30% 30%, rgba(255,110,160,.25), transparent 70%), radial-gradient(35% 25% at 75% 65%, rgba(255,170,130,.2), transparent 70%), linear-gradient(180deg,#330c22,#120510);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="sunset"] #app{background:linear-gradient(180deg,#b39ee6,#ffbdb3 55%,#ff97a8);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="petals"] #app{background:radial-gradient(60% 40% at 30% 20%, rgba(200,30,80,.35), transparent 70%), linear-gradient(180deg,#5c0a22,#25030c);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="fairy"] #app{background:radial-gradient(50% 30% at 50% 20%, rgba(255,170,90,.18), transparent 70%), linear-gradient(180deg,#1e0f0f,#0e0608);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="rain"] #app{background:radial-gradient(30% 20% at 30% 70%, rgba(255,150,80,.2), transparent 70%), linear-gradient(180deg,#0e0a14,#05060c);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="golden"] #app{background:linear-gradient(180deg,#3a2550,#ff9e62 55%,#3b2230 56%,#140c18);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="dapple"] #app{background:linear-gradient(160deg,#fbf2e6,#e9d6c0);}
+  html[data-chatbg="theme"] #app{
+    background:radial-gradient(120% 55% at 50% 0%, var(--c-haze), transparent 72%), var(--c-bg);
+  }
+  @media (min-width:700px){
+    #app{padding:18px 0 0;}
+    #app > header{border-radius:16px 16px 0 0;}
+    #composer{box-shadow:0 30px 60px -20px var(--shade);}
+    #app > header, #ruleNote, #log, #belowWrap, #typingLine, #replybar, #quick, #stickers, #composer{
+      box-shadow:-1px 0 0 var(--c-rule), 1px 0 0 var(--c-rule);
+    }
+  }
+  #app > header{
+    flex:0 0 auto; position:relative;
+    border-bottom:1px solid var(--c-rule);
+    background-color:var(--c-panel);
+    padding:calc(12px + env(safe-area-inset-top,0px)) 14px 12px;
+    display:flex; align-items:center; gap:7px;
+  }
+  @media (min-width:700px){ #app > header{padding-top:16px;} }
+  #app header .grow{flex:1; min-width:0; font-size:1rem; font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  html[data-hand="on"] #notesName{font-family:var(--hand), var(--ui), cursive; font-size:1.45rem; font-weight:700; line-height:1;}
+  #statusLine{display:block; color:var(--c-dim); font-weight:400; font-size:.77rem; margin-top:2px; font-family:var(--ui), sans-serif;}
   #pchip{
     flex:0 0 auto; display:flex; align-items:center; gap:6px;
-    font-size:11.5px; color:var(--c-dim);
-    border:1px solid var(--rule); border-radius:999px; padding:5px 10px;
+    font-size:.77rem; color:var(--c-dim);
+    border:1px solid var(--c-rule); border-radius:999px; padding:5px 10px;
   }
-  #pchip i{width:6px; height:6px; border-radius:50%; background:var(--c-dim);}
-  #pchip.on{color:var(--mint); border-color:#1f4430;}
-  #pchip.on i{background:var(--mint); box-shadow:0 0 9px var(--mint);}
+  #pchip i{width:7px; height:7px; border-radius:50%; background:var(--c-dim);}
+  #pchip.on{color:var(--ok); border-color:color-mix(in oklab, var(--ok) 40%, transparent);}
+  #pchip.on i{background:var(--ok); box-shadow:0 0 9px var(--ok);}
   #app header button{
-    flex:0 0 auto; border:1px solid var(--rule); background:transparent;
-    color:var(--muted); border-radius:9px; padding:7px 10px; font-size:12px; cursor:pointer;
+    flex:0 0 auto; border:1px solid var(--c-rule); background:var(--c-raise);
+    color:var(--c-text); border-radius:10px; padding:7px 10px; font-size:.8rem; font-weight:550;
+    min-height:34px; display:inline-flex; align-items:center; justify-content:center;
+    transition:transform calc(.14s * var(--spd)) var(--ease-out);
   }
-  #gearBtn{font-size:15px; line-height:1; padding:6px 9px;}
-  #nudgeBtn, #usBtn{color:var(--c-accent); font-weight:600;}
-  /* On a narrow phone the chip keeps its dot and loses its words, which is what
-     makes room for Nudge and Us up here instead of off the end of a scrolling row. */
-  @media(max-width:430px){
-    #app header{gap:6px;}
+  #app header button:active{transform:scale(.94);}
+  #gearBtn, #lookChatBtn{padding:7px 8px;}
+  #nudgeBtn, #usBtn{color:var(--c-accent); font-weight:650;}
+  @media (max-width:430px){
+    #app > header{gap:5px; padding-left:10px; padding-right:10px;}
     #pchip{padding:5px 6px;}
     #pchip b{display:none;}
     #app header button{padding:7px 8px;}
   }
 
-  /* ---- chat settings panel ---- */
-  #cfgwrap, #uswrap{
-    position:fixed; inset:0; background:rgba(3,4,8,.78);
-    display:flex; align-items:flex-end; justify-content:center;
+  /* chat settings + Us share the chat's own colours */
+  #cfg, #us{background-color:var(--c-panel); color:var(--c-text); border-color:var(--c-rule);}
+  #look.paper{background-image:none;}
+  #us .danger{display:flex; gap:9px;}
+  #cfg h3, #look h3{margin:0 0 3px; font-size:1.2rem; font-weight:650; letter-spacing:-.02em;}
+  html[data-hand="on"] #cfg h3, html[data-hand="on"] #look h3{font-size:1.9rem; line-height:1.05;}
+  #cfg .cfgsub, #look .cfgsub{color:var(--c-dim); font-size:.83rem; margin-bottom:18px;}
+  #look:not(.chat) .cfgsub{color:var(--ink-2);}
+  #cfg .grp, #look .grp{border-top:1px dashed var(--c-rule); padding:16px 0 4px;}
+  #look:not(.chat) .grp{border-top-color:var(--edge);}
+  #look .cc .grp:first-of-type{border-top:1px dashed var(--c-rule); padding-top:16px;}
+  #cfg .grp:first-of-type, #look .grp:first-of-type{border-top:none; padding-top:0;}
+  .gt{font-size:.87rem; font-weight:650; margin-bottom:3px;}
+  #cfg .gn, #look .gn{color:var(--c-dim); font-size:.8rem; margin-bottom:12px; line-height:1.5; max-width:60ch;}
+  #look:not(.chat) .gn{color:var(--ink-2);}
+  #cfg .gn{color:color-mix(in oklab, var(--c-text) 62%, var(--c-panel));}
+  .optrow{display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
+  .optrow .lbl{flex:1 1 110px; font-size:.9rem;}
+  .chip{
+    border:1px solid var(--c-rule); background:var(--c-raise); color:color-mix(in oklab, var(--c-text) 75%, var(--c-panel));
+    border-radius:10px; padding:8px 12px; font-size:.87rem; min-height:36px;
+    transition:transform calc(.14s * var(--spd)) var(--ease-out), border-color .2s, color .2s;
   }
-  /* Distinct layers, so whichever is opened last is reliably on top. */
-  #uswrap{z-index:75;}
-  #cfgwrap{z-index:76;}
-  #cfg, #us{
-    width:100%; max-width:560px; background:var(--c-panel); color:var(--c-text);
-    border-top:1px solid var(--rule); border-radius:20px 20px 0 0;
-    padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));
-    max-height:88vh; overflow-y:auto;
+  .chip:active{transform:scale(.95);}
+  .chip.on{border-color:var(--c-accent); color:var(--c-accent); background:color-mix(in oklab, var(--c-accent) 12%, var(--c-raise));}
+  #look:not(.chat) .chip{border-color:var(--edge); background:var(--paper-2); color:var(--ink-2);}
+  #look:not(.chat) .chip.on{border-color:var(--cyan); color:var(--ink); background:color-mix(in oklab, var(--cyan) 18%, var(--paper-2));}
+  .dot{width:28px; height:28px; border-radius:50%; border:2px solid transparent; padding:0;
+       box-shadow:0 3px 6px -3px rgba(0,0,0,.5); transition:transform calc(.14s * var(--spd)) var(--ease-out);}
+  .dot.on{border-color:var(--c-text); transform:scale(1.1);}
+  .toggle{
+    flex:0 0 auto; width:46px; height:27px; border-radius:999px;
+    background:color-mix(in oklab, var(--c-text) 18%, transparent); border:none; position:relative; transition:background .18s;
   }
-  @media(min-width:880px){
-    #cfgwrap, #uswrap{align-items:center;}
-    #cfg, #us{border-radius:18px; border:1px solid var(--rule);}
+  .toggle::after{
+    content:""; position:absolute; top:3px; left:3px; width:21px; height:21px;
+    border-radius:50%; background:#f4f1ec; box-shadow:0 2px 4px rgba(0,0,0,.35);
+    transition:transform calc(.2s * var(--spd)) var(--ease-out), background .18s;
   }
-  #us h3{margin:0 0 14px; font-size:18px; font-weight:600; letter-spacing:-.4px;}
-  .ustabs{display:flex; gap:18px; border-bottom:1px solid var(--rule); margin-bottom:16px;}
+  .toggle.on{background:color-mix(in oklab, var(--c-accent) 55%, transparent);}
+  .toggle.on::after{transform:translateX(19px); background:var(--c-accent);}
+  #look:not(.chat) .toggle{background:var(--paper-3);}
+  #look:not(.chat) .toggle.on{background:color-mix(in oklab, var(--cyan) 55%, transparent);}
+  #look:not(.chat) .toggle.on::after{background:var(--cyan);}
+  #cfg .btn, #us .btn{background:var(--c-raise); border-color:var(--c-rule); color:var(--c-text); box-shadow:none;}
+  #cfg .btn.quiet, #us .btn.quiet{background:transparent; color:color-mix(in oklab, var(--c-text) 70%, var(--c-panel));}
+  #cfg .btn.go, #us .btn.go{background:var(--c-accent); border-color:var(--c-accent); color:var(--c-on-accent);}
+  #cfg .btn.wipe{color:var(--danger); border-color:color-mix(in oklab, var(--danger) 45%, transparent);}
+  #cfg .danger, #look .danger{display:flex; gap:9px; margin-top:6px; flex-wrap:wrap;}
+  #cfg .danger .btn, #look .danger .btn{flex:1 1 130px;}
+  #cfgNote{color:var(--c-dim); font-size:.77rem; line-height:1.55; margin-top:16px;}
+
+  /* ---------------- Us: a scrapbook ---------------- */
+  #us{
+    background-image:radial-gradient(circle at 1px 1px, var(--c-rule) 1.2px, transparent 1.7px);
+    background-size:20px 20px; background-attachment:local;
+  }
+  #us h3{margin:0 0 14px; font-size:1.2rem; font-weight:650; letter-spacing:-.02em;}
+  html[data-hand="on"] #us h3{font-size:2rem; line-height:1;}
+  .ustabs{display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap;}
   .utab{
-    border:none; background:none; color:var(--faint); font-size:14px; font-weight:500;
-    padding:0 0 10px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px;
+    position:relative; border:1px solid var(--c-rule); background:var(--c-raise);
+    color:color-mix(in oklab, var(--c-text) 70%, var(--c-panel)); font-size:.9rem; font-weight:600;
+    padding:8px 16px 8px 14px; min-height:38px;
+    clip-path:polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%);
+    transition:transform calc(.16s * var(--spd)) var(--ease-out), background .2s, color .2s;
   }
-  .utab.on{color:var(--c-text); border-bottom-color:var(--c-accent);}
-  .prompt{font-size:15.5px; line-height:1.45; margin-bottom:14px;}
+  .utab.on{background:var(--c-accent); color:var(--c-on-accent); border-color:var(--c-accent); transform:translateY(-2px);}
+  .utab:active{transform:scale(.96);}
+  .prompt{
+    position:relative; font-size:1.03rem; line-height:1.45; margin:6px 2px 16px;
+    background:var(--c-raise); border:1px solid var(--c-rule); border-radius:4px;
+    padding:18px 16px 14px; transform:rotate(-.5deg);
+    box-shadow:0 12px 20px -14px rgba(0,0,0,.6);
+  }
+  .prompt::before{
+    content:""; position:absolute; top:-10px; left:50%; width:78px; height:20px; margin-left:-39px;
+    background:color-mix(in oklab, var(--c-accent) 38%, transparent); transform:rotate(-2.5deg);
+    -webkit-mask:linear-gradient(90deg, transparent 0 2px, #000 2px calc(100% - 2px), transparent calc(100% - 2px));
+  }
+  html[data-hand="on"] .prompt{font-family:var(--hand), var(--ui), cursive; font-size:1.45rem; line-height:1.25;}
   .mine-ans, .their-ans{
-    border-left:2px solid var(--rule); padding:3px 0 3px 11px;
-    margin-bottom:12px; font-size:14px; line-height:1.45;
+    padding:10px 12px; margin-bottom:10px; font-size:.95rem; line-height:1.45; border-radius:6px;
+    background:var(--c-raise); border:1px solid var(--c-rule); overflow-wrap:anywhere;
   }
-  .their-ans{border-left-color:var(--c-accent);}
-  .who{display:block; color:var(--faint); font-size:11px; margin-bottom:4px;}
+  .their-ans{background:color-mix(in oklab, var(--c-accent) 14%, var(--c-raise)); border-color:color-mix(in oklab, var(--c-accent) 40%, transparent);}
+  .who{display:block; color:var(--c-dim); font-size:.73rem; margin-bottom:3px; font-weight:600;}
+  #us .grp{padding-top:4px;}
+  #us .gt{font-size:1rem; margin-bottom:10px;}
+  html[data-hand="on"] #us .gt{font-family:var(--hand), var(--ui), cursive; font-size:1.5rem;}
   #us textarea{
-    width:100%; resize:none; min-height:74px; border:1px solid var(--rule);
-    background:var(--c-raise); color:var(--c-text); border-radius:11px;
-    padding:11px 12px; font-size:16px; line-height:1.45; font-family:inherit;
+    width:100%; resize:none; min-height:80px; border:1px solid var(--c-rule);
+    background:var(--c-raise); color:var(--c-text); border-radius:8px;
+    padding:11px 12px; font-size:max(16px, 1rem); line-height:1.45; font-family:inherit;
   }
   #us textarea:focus, #us input:focus{outline:none; border-color:var(--c-accent);}
   #us input[type="date"], #us input[type="text"]{
-    width:100%; border:1px solid var(--rule); background:var(--c-raise);
-    color:var(--c-text); border-radius:11px; padding:11px 12px; font-size:16px;
+    width:100%; border:1px solid var(--c-rule); background:var(--c-raise);
+    color:var(--c-text); border-radius:8px; padding:11px 12px; font-size:max(16px, 1rem);
   }
   .pickbtn{
-    display:block; width:100%; text-align:left; border:1px solid var(--rule);
-    background:var(--c-raise); color:var(--c-text); border-radius:12px;
-    padding:13px 14px; font-size:14.5px; line-height:1.4; cursor:pointer; margin-bottom:9px;
+    display:block; width:100%; text-align:left; border:1px solid var(--c-rule);
+    background:var(--c-raise); color:var(--c-text); border-radius:6px;
+    padding:14px 14px; font-size:.97rem; line-height:1.4; margin-bottom:10px;
+    box-shadow:0 8px 14px -12px rgba(0,0,0,.7);
+    transition:transform calc(.18s * var(--spd)) var(--ease-out), border-color .2s, background .2s;
   }
-  .pickbtn.chosen{border-color:var(--c-accent); color:var(--c-accent);}
+  .pickbtn:nth-of-type(odd){transform:rotate(-.35deg);}
+  .pickbtn:nth-of-type(even){transform:rotate(.35deg);}
+  .pickbtn:active{transform:scale(.98);}
+  @media (hover:hover) and (pointer:fine){ .pickbtn:hover{transform:translateY(-2px) rotate(0);} }
+  .pickbtn.chosen{border-color:var(--c-accent); color:var(--c-accent); background:color-mix(in oklab, var(--c-accent) 12%, var(--c-raise));}
   .pickbtn.other{border-style:dashed;}
-  .pickbtn small{display:block; color:var(--faint); font-size:11.5px; margin-top:5px;}
-  .waiting{color:var(--muted); font-size:13px; padding:4px 0 2px;}
-  .bignum{display:flex; gap:26px; flex-wrap:wrap; margin:4px 0 18px;}
-  .bignum div{min-width:88px;}
-  .bignum b{display:block; font-size:27px; font-weight:600; letter-spacing:-1px; line-height:1;}
+  .pickbtn small{display:block; color:var(--c-dim); font-size:.77rem; margin-top:5px;}
+  .waiting{color:color-mix(in oklab, var(--c-text) 62%, var(--c-panel)); font-size:.87rem; padding:4px 0 2px;}
+  /* dates as ticket stubs */
+  .bignum{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:4px 0 20px;}
+  .bignum div{
+    position:relative; padding:14px 14px 12px; background:var(--c-raise); border:1px solid var(--c-rule);
+    border-radius:6px;
+    -webkit-mask:radial-gradient(circle 7px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+                 radial-gradient(circle 7px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+            mask:radial-gradient(circle 7px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+                 radial-gradient(circle 7px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  }
+  .bignum b{display:block; font-size:1.7rem; font-weight:700; letter-spacing:-.03em; line-height:1;}
   .bignum b.lit{color:var(--c-accent);}
-  .bignum span{display:block; color:var(--muted); font-size:12px; margin-top:6px;}
+  .bignum span{display:block; color:var(--c-dim); font-size:.8rem; margin-top:6px;}
   .dateline{margin-bottom:12px;}
-  .dateline label{display:block; color:var(--muted); font-size:12.5px; margin-bottom:6px;}
-  .verdict{font-size:14.5px; line-height:1.5; margin:4px 0 14px;}
+  .dateline label{display:block; color:color-mix(in oklab, var(--c-text) 62%, var(--c-panel)); font-size:.83rem; margin-bottom:6px;}
+  .verdict{font-size:.97rem; line-height:1.5; margin:4px 0 14px;}
   .verdict b{color:var(--c-accent);}
-  #cfg h3{margin:0 0 3px; font-size:18px; font-weight:600; letter-spacing:-.4px;}
-  /* Named distinctly: a bare .sub is the attendance subject row, and that rule
-     was leaking a border and padding into this subtitle. */
-  #cfg .cfgsub{color:var(--muted); font-size:12.5px; margin-bottom:18px;}
-  #cfg .grp{border-top:1px solid var(--rule); padding:16px 0 4px;}
-  #cfg .grp:first-of-type{border-top:none; padding-top:0;}
-  #cfg .gt{font-size:13px; font-weight:600; margin-bottom:3px;}
-  #cfg .gn{color:var(--muted); font-size:12px; margin-bottom:12px; line-height:1.5;}
-  .optrow{display:flex; align-items:center; gap:9px; margin-bottom:12px; flex-wrap:wrap;}
-  .optrow .lbl{flex:1 1 110px; font-size:13.5px;}
-  .chip{
-    border:1px solid var(--rule); background:var(--c-raise); color:var(--muted);
-    border-radius:9px; padding:7px 12px; font-size:13px; cursor:pointer;
-  }
-  .chip.on{border-color:var(--c-accent); color:var(--c-accent);}
-  .dot{width:24px; height:24px; border-radius:50%; border:2px solid transparent; cursor:pointer; padding:0;}
-  .dot.on{border-color:var(--c-text);}
-  .toggle{
-    flex:0 0 auto; width:44px; height:25px; border-radius:999px; cursor:pointer;
-    background:var(--rule); border:none; position:relative; transition:background .18s;
-  }
-  .toggle::after{
-    content:""; position:absolute; top:3px; left:3px; width:19px; height:19px;
-    border-radius:50%; background:#8d97ad; transition:transform .18s, background .18s;
-  }
-  .toggle.on{background:rgba(53,229,255,.28);}
-  .toggle.on::after{transform:translateX(19px); background:var(--c-accent);}
-  /* Inside the chat the main button follows the chat's own theme, not the
-     planner's accent, which left an orange chat with a cyan Done. */
-  #cfg .btn.go, #us .btn.go{background:var(--c-accent); border-color:var(--c-accent);}
-  #cfg .danger{display:flex; gap:9px; margin-top:6px; flex-wrap:wrap;}
-  #cfg .danger .btn{flex:1 1 130px;}
-  #cfgNote{color:var(--faint); font-size:11.5px; line-height:1.55; margin-top:16px;}
+
+  /* ---------------- the conversation ---------------- */
   #log{
-    flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch;
-    padding:16px 14px; width:100%; max-width:620px; margin:0 auto;
+    flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+    padding:16px 14px;
   }
   .brow{display:flex; flex-direction:column; margin-bottom:3px;}
   .brow.mine{align-items:flex-end;}
   .brow.theirs{align-items:flex-start;}
   .brow.gap{margin-top:12px;}
   .bubble{
-    max-width:80%; padding:11px 15px; border-radius:var(--c-radius);
+    position:relative; max-width:80%; padding:10px 14px; border-radius:var(--c-radius);
     font-size:var(--c-size); line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;
+    transition:transform .12s;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
   }
-  /* One tight shadow each. Fifty bubbles carrying several soft shadows apiece is
-     the usual reason scrolling feels heavy on a phone, so the depth comes from
-     the gradient and the hairline instead of from large blurs. */
-  .mine .bubble{
-    background:var(--c-mine); border-bottom-right-radius:6px;
-    box-shadow:0 1px 4px rgba(0,0,0,.35);
+  .mine .bubble{color:var(--c-mine-ink, var(--c-text)); background:var(--c-mine); border-bottom-right-radius:6px; box-shadow:0 1px 4px rgba(0,0,0,.3);}
+  .theirs .bubble{color:var(--c-theirs-ink, var(--c-text)); background:var(--c-theirs); border-bottom-left-radius:6px; border:1px solid var(--c-rule); box-shadow:0 1px 4px rgba(0,0,0,.22);}
+  .bubble:active{transform:scale(.98);}
+  /* note style: paper slips, cut and laid on the page */
+  html[data-notes="slips"] .bubble{border-radius:3px; padding:11px 14px 12px; box-shadow:0 2px 0 rgba(0,0,0,.12), 0 8px 14px -8px rgba(0,0,0,.55);}
+  html[data-notes="slips"] .brow:nth-child(4n+1) .bubble{transform:rotate(-.7deg);}
+  html[data-notes="slips"] .brow:nth-child(4n+3) .bubble{transform:rotate(.6deg);}
+  html[data-notes="slips"] .brow.gap .bubble::before{
+    content:""; position:absolute; top:-7px; left:18px; width:38px; height:13px;
+    background:color-mix(in oklab, var(--c-accent) 34%, transparent); transform:rotate(-4deg);
   }
-  .theirs .bubble{
-    background:var(--c-theirs); border-bottom-left-radius:6px;
-    border:1px solid rgba(255,255,255,.07);
-    box-shadow:0 1px 4px rgba(0,0,0,.3);
+  html[data-notes="slips"] .mine .bubble{border-bottom-right-radius:3px;}
+  html[data-notes="slips"] .theirs .bubble{border-bottom-left-radius:3px;}
+  /* note style: ink, written straight onto the lines */
+  html[data-notes="ink"] .bubble{background:none !important; border:none; box-shadow:none; padding:4px 2px; border-radius:0; max-width:88%;}
+  html[data-notes="ink"] .mine .bubble{color:var(--c-accent); text-align:right;}
+  html[data-notes="ink"] .theirs .bubble{color:var(--c-text);}
+  .bmeta{font-size:.7rem; color:var(--c-dim); margin:3px 6px 0; display:flex; gap:7px; align-items:center;}
+  .bmeta b{font-weight:550; color:var(--c-accent);}
+  .heart{
+    position:absolute; right:-7px; bottom:-9px; font-size:14px; line-height:1; color:#ff4d8d;
+    filter:drop-shadow(0 0 5px rgba(255,77,141,.75));
+    animation:pop .3s var(--ease-out);
   }
-  .bmeta{font-size:10.5px; color:var(--c-dim); margin:3px 6px 0; display:flex; gap:7px; align-items:center;}
-  .bmeta b{font-weight:500; color:var(--c-accent);}
+  @keyframes pop{0%{transform:scale(.3);}60%{transform:scale(1.25);}100%{transform:scale(1);}}
+  .brow.fading .bubble{opacity:.45; transform:scale(.97); transition:opacity .9s, transform .9s;}
+  .drain{flex:0 0 46px; height:2px; background:var(--c-rule); border-radius:2px; overflow:hidden;}
+  .drain u{display:block; height:100%; width:100%; background:var(--c-accent); text-decoration:none;}
 
-  /* ---- view-once pictures ---- */
+  /* ---- view-once pictures: a polaroid face down ---- */
   .shot{
-    max-width:220px; border-radius:var(--c-radius); overflow:hidden; cursor:pointer;
-    border:1px solid var(--rule); background:var(--c-raise);
+    max-width:230px; border-radius:6px; overflow:hidden; cursor:pointer;
+    border:1px solid var(--c-rule); background:var(--c-raise); padding:8px 8px 0;
+    box-shadow:0 10px 18px -12px rgba(0,0,0,.7);
   }
   .shot .cover{
     display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:7px; padding:30px 22px; color:var(--c-accent); font-size:13px; font-weight:600;
+    gap:7px; padding:30px 22px; color:var(--c-accent); font-size:.87rem; font-weight:650;
+    background:repeating-linear-gradient(135deg, transparent 0 8px, var(--c-rule) 8px 9px); border-radius:3px;
   }
-  .shot .cover small{color:var(--muted); font-weight:400; font-size:11.5px;}
-  .shot img{display:block; width:100%; height:auto;}
-  .shot .burn{
-    padding:7px 10px; font-size:11px; color:var(--magenta); text-align:center;
-    border-top:1px solid var(--rule);
-  }
+  .shot .cover small{color:var(--c-dim); font-weight:400; font-size:.77rem;}
+  .shot img{display:block; width:100%; height:auto; border-radius:3px;}
+  .shot .burn{padding:8px 10px; font-size:.73rem; color:var(--danger); text-align:center;}
   .shot.spent{opacity:.5;}
-  #attachBtn{
-    flex:0 0 auto; border:1px solid var(--rule); background:var(--c-raise);
-    color:var(--muted); border-radius:13px; padding:10px 13px; font-size:16px;
-    line-height:1.1; cursor:pointer;
-  }
   .masked{-webkit-text-security:disc; text-security:disc;}
 
-  /* ---- check a picture before it goes ---- */
   #shotwrap{
-    position:fixed; inset:0; background:rgba(2,3,6,.93); z-index:78;
+    position:fixed; inset:0; background:rgba(4,3,2,.92); z-index:78;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
-    padding:18px calc(18px + env(safe-area-inset-left,0px))
-            calc(18px + env(safe-area-inset-bottom,0px));
+    padding:18px calc(18px + env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px));
   }
   #shotImg{
-    max-width:100%; max-height:66vh; border-radius:14px; display:block;
-    border:1px solid var(--rule); background:var(--c-raise);
+    max-width:100%; max-height:62vh; display:block; border-radius:4px;
+    border:10px solid #f4f1ea; border-bottom-width:34px; background:#f4f1ea;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,.8); transform:rotate(-1deg);
   }
-  #shotHint{color:var(--muted); font-size:12.5px; margin-top:14px; text-align:center;}
+  #shotHint{color:#cfc6b8; font-size:.83rem; margin-top:16px; text-align:center; max-width:46ch;}
   .shotbtns{display:flex; gap:9px; margin-top:16px; width:100%; max-width:420px;}
   .shotbtns .btn{flex:1;}
-  /* A thread that drains as the note's time runs out, so you can see it going. */
-  .drain{flex:0 0 46px; height:2px; background:var(--rule); border-radius:2px; overflow:hidden;}
-  .drain u{display:block; height:100%; width:100%; background:var(--cyan); text-decoration:none;}
-  .brow.fading .bubble{opacity:.45; transform:scale(.97); transition:opacity .9s, transform .9s;}
-  /* Holding a bubble means reply. Left selectable, the phone claimed the same
-     hold for its own text selection and the reply never happened. */
-  .bubble{
-    position:relative; transition:transform .12s;
-    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+
+  .quote{
+    max-width:80%; font-size:.77rem; color:var(--c-dim); line-height:1.35;
+    background:color-mix(in oklab, var(--c-accent) 9%, transparent); border-radius:8px;
+    padding:4px 9px; margin-bottom:3px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer;
   }
-  .bubble:active{transform:scale(.98);}
-  .heart{
-    position:absolute; right:-7px; bottom:-9px; font-size:13px; line-height:1;
-    filter:drop-shadow(0 0 5px rgba(255,77,157,.8));
+  .theirs .quote{align-self:flex-start;}
+  .mine .quote{align-self:flex-end; text-align:right;}
+
+  #replybar{
+    flex:0 0 auto; display:flex; align-items:center; gap:10px;
+    padding:8px 13px 0; font-size:.8rem; color:var(--c-dim);
   }
-  @keyframes pop{0%{transform:scale(.3);}60%{transform:scale(1.25);}100%{transform:scale(1);}}
-  .heart{animation:pop .28s ease-out;}
-  /* One scrolling line, so twenty reactions plus two buttons never push the
-     message box up the screen. */
+  #replybar .rq{
+    flex:1; min-width:0; background:color-mix(in oklab, var(--c-accent) 10%, transparent); border-radius:8px; padding:4px 9px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--c-text);
+  }
+  #replybar button{
+    flex:0 0 auto; border:none; background:none; color:var(--c-dim);
+    padding:6px; border-radius:8px; display:flex;
+  }
+
+  .dots b{opacity:.25; animation:blink 1.25s infinite; font-weight:600;}
+  .dots b:nth-child(2){animation-delay:.18s;}
+  .dots b:nth-child(3){animation-delay:.36s;}
+  @keyframes blink{0%,100%{opacity:.25;} 50%{opacity:1;}}
+  #typingLine{flex:0 0 auto; padding:0 16px 4px; font-size:.8rem; color:var(--c-accent);}
+  #belowWrap{flex:0 0 auto; position:relative; height:0; background:none !important;}
+  #newBelow{
+    position:absolute; left:50%; bottom:10px; transform:translateX(-50%);
+    border:1px solid var(--c-accent); background:var(--c-panel); color:var(--c-accent);
+    border-radius:999px; padding:7px 15px; font-size:.83rem; font-weight:650;
+    box-shadow:0 6px 16px -6px rgba(0,0,0,.6);
+  }
+  #ruleNote{flex:0 0 auto; padding:6px 14px 0; font-size:.73rem; color:var(--c-dim);}
+
+  /* ---- stickers: the tray row and the sheet ---- */
   #quick{
-    flex:0 0 auto; display:flex; gap:5px; width:100%; max-width:620px;
-    margin:0 auto; padding:8px 13px 0; flex-wrap:nowrap;
+    flex:0 0 auto; display:flex; gap:6px; padding:9px 12px 2px; flex-wrap:nowrap;
     overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch;
   }
   #quick::-webkit-scrollbar{display:none;}
-  #quick button{
-    flex:0 0 auto; border:1px solid var(--rule); background:var(--c-raise);
-    border-radius:10px; padding:6px 9px; font-size:18px; line-height:1.1; cursor:pointer;
+  #quick button, .stk{
+    flex:0 0 auto; border:1px solid var(--c-rule); background:var(--c-raise);
+    border-radius:12px; padding:5px 8px; font-size:20px; line-height:1.15;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:manipulation;
+    transition:transform calc(.14s * var(--spd)) var(--ease-out), background .2s;
   }
-  #quick button:active{transform:scale(.9); background:var(--c-panel);}
-  #quick button.poke{font-size:12.5px; font-weight:600; color:var(--c-accent); padding:7px 12px;}
+  #quick button span, .stk span{display:block; filter:drop-shadow(0 0 1px #fff) drop-shadow(0 1px 1px rgba(0,0,0,.35));}
+  #quick button:active, .stk:active{transform:scale(.86) rotate(-6deg);}
+  #quick button.poke{font-size:.83rem; font-weight:650; color:var(--c-accent); padding:7px 12px;}
+  #quick button.stkopen{color:var(--c-accent); display:flex; align-items:center; padding:5px 9px;}
+  #quick button.stkopen svg{width:20px; height:20px;}
+  #quick button.stkopen.on{background:color-mix(in oklab, var(--c-accent) 18%, var(--c-raise)); border-color:var(--c-accent);}
+
+  #stickers{
+    flex:0 0 auto; position:relative; padding:12px 12px 10px; max-height:46vh; max-height:46dvh; overflow-y:auto;
+    border-top:1px solid var(--c-rule);
+    background-image:radial-gradient(circle at 1px 1px, var(--c-rule) 1.2px, transparent 1.7px);
+    background-size:18px 18px;
+    transform-origin:50% 100%;
+    animation:peel calc(.34s * var(--spd)) var(--ease-out) both;
+  }
+  @keyframes peel{
+    from{transform:perspective(900px) rotateX(-70deg); opacity:0;}
+    to{transform:none; opacity:1;}
+  }
+  html[data-3d="light"] #stickers{animation-name:fadeUp;}
+  .stkhead{display:flex; align-items:center; gap:8px; margin-bottom:10px;}
+  .stkhead b{flex:1; font-size:.95rem; font-weight:650;}
+  html[data-hand="on"] .stkhead b{font-size:1.45rem; line-height:1;}
+  .stkhead .chip{min-height:32px; padding:6px 11px;}
+  .stkgrid{display:grid; grid-template-columns:repeat(auto-fill, minmax(48px, 1fr)); gap:7px;}
+  .stk{font-size:24px; padding:7px 0; text-align:center; position:relative;}
+  .stk.inTray{border-color:var(--c-accent); background:color-mix(in oklab, var(--c-accent) 14%, var(--c-raise));}
+  .stk.dragging{opacity:.35;}
+  .stk.ghost{position:fixed; z-index:99; pointer-events:none; transform:scale(1.15) rotate(-6deg); box-shadow:0 12px 24px -8px rgba(0,0,0,.6);}
+  .stk .n{position:absolute; top:2px; right:4px; font-size:9px; font-weight:700; color:var(--c-accent); font-family:var(--ui), sans-serif;}
+  .stklabel{font-size:.77rem; color:var(--c-dim); margin:12px 2px 7px;}
+  .stkhint{font-size:.73rem; color:var(--c-dim); margin-top:10px;}
 
   /* ---- reaction bursts ---- */
-  /* layout+paint containment, not strict: size containment on an inset:0 layer
-     is the kind of thing that collapses in one browser and not another. */
-  #fx{position:fixed; inset:0; pointer-events:none; z-index:95; overflow:hidden; contain:layout paint;}
-  /* No will-change. A pure transform/opacity animation is already composited, and
-     promoting forty short-lived layers at once costs more than it saves. */
+  #fx{position:fixed; inset:0; pointer-events:none; z-index:95; overflow:hidden; contain:layout paint; perspective:900px;}
   #fx span{
-    position:absolute; font-size:34px; line-height:1;
-    opacity:0; user-select:none;
-    /* Defaults, so a transform can never become invalid and strand a particle
-       mid-screen if one of these is not set for some reason. */
-    --dx:0px; --dy:0px; --rot:0deg; --sc:1;
+    position:absolute; font-size:34px; line-height:1; opacity:0; user-select:none;
+    --dx:0px; --dy:0px; --rot:0deg; --sc:1; --a:0deg; --R:30vmin; --r:30vmin;
   }
   #fxFlash{position:fixed; inset:0; pointer-events:none; z-index:94; opacity:0;}
   #fxFlash.go{animation:fxFlash .7s ease-out forwards;}
   @keyframes fxFlash{0%{opacity:0;} 18%{opacity:.3;} 100%{opacity:0;}}
-
   @keyframes fxRise{
     0%{transform:translate3d(0,0,0) scale(.5); opacity:0;}
     12%{opacity:1;}
@@ -589,47 +1051,41 @@
     68%{transform:translate3d(-50%,-50%,0) scale(1); opacity:1;}
     100%{transform:translate3d(-50%,-50%,0) scale(1.35); opacity:0;}
   }
-
-  .quote{
-    max-width:80%; font-size:11.5px; color:var(--muted); line-height:1.35;
-    border-left:2px solid var(--cyan); padding:2px 0 2px 8px; margin-bottom:3px;
-    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer;
+  /* new: flies out of the screen's depth and past you */
+  @keyframes fxDepth{
+    0%{transform:translate3d(-50%,-50%,-700px) rotate(0deg); opacity:0;}
+    12%{opacity:1;}
+    82%{opacity:1;}
+    100%{transform:translate3d(calc(-50% + var(--dx)), calc(-50% + var(--dy)), 760px) rotate(var(--rot)); opacity:0;}
   }
-  .theirs .quote{align-self:flex-start;}
-  .mine .quote{align-self:flex-end; text-align:right; border-left:none; border-right:2px solid var(--cyan); padding:2px 8px 2px 0;}
-
-  #replybar{
-    flex:0 0 auto; display:flex; align-items:center; gap:10px;
-    width:100%; max-width:620px; margin:0 auto; padding:8px 13px 0;
-    font-size:12px; color:var(--muted);
+  /* new: unwinds from the middle in a spiral */
+  @keyframes fxSpiral{
+    0%{transform:translate(-50%,-50%) rotate(var(--a)) translateX(0) scale(.3); opacity:0;}
+    14%{opacity:1;}
+    100%{transform:translate(-50%,-50%) rotate(calc(var(--a) + 560deg)) translateX(var(--r)) scale(var(--sc)); opacity:0;}
   }
-  #replybar .rq{
-    flex:1; min-width:0; border-left:2px solid var(--cyan); padding-left:9px;
-    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  /* new: a ring that circles you in 3D */
+  @keyframes fxOrbit{
+    0%{transform:translate3d(-50%, 12vh, 0) rotateY(var(--a)) translateZ(var(--R)) rotateY(calc(0deg - var(--a))) scale(.4); opacity:0;}
+    15%{opacity:1;}
+    85%{opacity:1;}
+    100%{transform:translate3d(-50%, -14vh, 0) rotateY(calc(var(--a) + 360deg)) translateZ(var(--R)) rotateY(calc(-360deg - var(--a))) scale(1); opacity:0;}
   }
-  #replybar button{
-    flex:0 0 auto; border:none; background:none; color:var(--faint);
-    font-size:17px; cursor:pointer; line-height:1; padding:2px 4px;
+  /* new: sparks that burst and fall with gravity */
+  @keyframes fxSpark{
+    0%{transform:translate3d(-50%,-50%,0) scale(.2); opacity:0;}
+    10%{opacity:1;}
+    60%{opacity:1;}
+    100%{transform:translate3d(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 14vh), 0) rotate(var(--rot)) scale(var(--sc)); opacity:0;}
   }
-
-  .dots b{opacity:.25; animation:blink 1.25s infinite; font-weight:600;}
-  .dots b:nth-child(2){animation-delay:.18s;}
-  .dots b:nth-child(3){animation-delay:.36s;}
-  @keyframes blink{0%,100%{opacity:.25;} 50%{opacity:1;}}
-  /* Under the conversation rather than only in the header chip, which drops its
-     words on a phone and so never actually said "typing" there. */
-  #typingLine{
-    flex:0 0 auto; width:100%; max-width:620px; margin:0 auto; padding:0 16px 4px;
-    font-size:12px; color:var(--c-accent);
-  }
-
-  /* Shown when her note arrives while you are reading further up. */
-  #belowWrap{flex:0 0 auto; position:relative; height:0; width:100%; max-width:620px; margin:0 auto;}
-  #newBelow{
-    position:absolute; left:50%; bottom:10px; transform:translateX(-50%);
-    border:1px solid var(--c-accent); background:var(--c-panel); color:var(--c-accent);
-    border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:600; cursor:pointer;
-    box-shadow:0 2px 10px rgba(0,0,0,.4);
+  /* new: a heartbeat in the middle of the screen */
+  @keyframes fxBeat{
+    0%{transform:translate3d(-50%,-50%,0) scale(.3); opacity:0;}
+    14%{transform:translate3d(-50%,-50%,0) scale(1.25); opacity:1;}
+    28%{transform:translate3d(-50%,-50%,0) scale(.95);}
+    42%{transform:translate3d(-50%,-50%,0) scale(1.3);}
+    58%{transform:translate3d(-50%,-50%,0) scale(1); opacity:1;}
+    100%{transform:translate3d(-50%,-50%,0) scale(1.5); opacity:0;}
   }
 
   /* The host's badge sits over Send. While the notes are open it can be seen but
@@ -648,42 +1104,109 @@
   }
   #app.nudged{animation:shake .55s ease-in-out;}
   #composer{
-    flex:0 0 auto; background:var(--c-panel); border-top:1px solid var(--rule);
-    padding:11px 13px calc(13px + env(safe-area-inset-bottom,0px));
-    display:flex; gap:9px; align-items:flex-end; width:100%; max-width:620px; margin:0 auto;
+    flex:0 0 auto; border-top:1px solid var(--c-rule); background-color:var(--c-panel);
+    padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));
+    display:flex; gap:8px; align-items:flex-end;
   }
   body.badge #composer{padding-bottom:calc(58px + env(safe-area-inset-bottom,0px));}
   #composer textarea{
-    flex:1; resize:none; border-radius:13px; border:1px solid var(--rule);
+    flex:1; resize:none; border-radius:14px; border:1px solid var(--c-rule);
     background:var(--c-raise); color:var(--c-text); padding:10px 13px; font-size:16px;
-    max-height:120px; overflow-y:auto; line-height:1.4;
+    max-height:120px; overflow-y:auto; line-height:1.4; min-width:0;
   }
+  #composer textarea::placeholder{color:var(--c-dim);}
   #composer textarea:focus{outline:none; border-color:var(--c-accent);}
+  #attachBtn{
+    flex:0 0 auto; border:1px solid var(--c-rule); background:var(--c-raise);
+    color:var(--c-text); border-radius:14px; width:44px; height:44px;
+    display:flex; align-items:center; justify-content:center;
+    transition:transform calc(.14s * var(--spd)) var(--ease-out);
+  }
+  #attachBtn:active{transform:scale(.92);}
   #sendBtn{
-    flex:0 0 auto; border:none; background:var(--c-accent); color:#07131a;
-    border-radius:13px; padding:11px 18px; font-size:14.5px; font-weight:600; cursor:pointer;
+    flex:0 0 auto; border:none; background:var(--c-accent); color:var(--c-on-accent); min-height:44px;
+    border-radius:14px; padding:11px 18px; font-size:.95rem; font-weight:650;
+    box-shadow:0 6px 14px -6px color-mix(in oklab, var(--c-accent) 70%, transparent);
+    transition:transform calc(.14s * var(--spd)) var(--ease-out);
   }
-  #logEmpty{color:var(--c-dim); text-align:center; margin-top:48px; font-size:14px;}
-  #quick{background:transparent;}
-  #ruleNote{
-    flex:0 0 auto; width:100%; max-width:620px; margin:0 auto; padding:6px 14px 0;
-    font-size:11px; color:var(--c-dim);
+  #sendBtn:active{transform:scale(.95);}
+  /* by daylight the chat's accent is a deep ink, so what sits on it is white */
+  #logEmpty{color:var(--c-dim); text-align:center; margin-top:48px; font-size:.93rem;}
+  html[data-hand="on"] #logEmpty{font-family:var(--hand), var(--ui), cursive; font-size:1.5rem;}
+
+  /* ---------------- Look panel ---------------- */
+  #look:not(.chat){
+    --c-text:var(--ink); --c-dim:var(--ink-2); --c-rule:var(--edge); --c-accent:var(--cyan);
   }
+  .huewrap{display:flex; align-items:center; gap:12px; margin-bottom:12px;}
+  .huewrap .now{flex:0 0 40px; height:40px; border-radius:12px; background:var(--cyan);
+                box-shadow:inset 0 0 0 2px rgba(255,255,255,.25), 0 6px 12px -6px var(--shade);}
+  .hue{
+    -webkit-appearance:none; appearance:none; flex:1; min-width:0; height:30px; border-radius:999px; margin:0;
+    background:linear-gradient(90deg, hsl(0 85% 62%), hsl(60 85% 62%), hsl(120 85% 62%), hsl(180 85% 62%), hsl(240 85% 62%), hsl(300 85% 62%), hsl(360 85% 62%));
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.35);
+  }
+  .hue::-webkit-slider-thumb{-webkit-appearance:none; width:30px; height:30px; border-radius:50%;
+    background:var(--cyan); border:3px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.45);}
+  .hue::-moz-range-thumb{width:24px; height:24px; border-radius:50%; background:var(--cyan); border:3px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.45);}
+  #accents{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;}
+  #accents span{color:var(--ink-2); font-size:.8rem; margin-right:2px;}
+  #accents button{
+    width:28px; height:28px; border-radius:50%; border:2px solid transparent; padding:0;
+    box-shadow:0 3px 6px -3px rgba(0,0,0,.5); transition:transform calc(.14s * var(--spd)) var(--ease-out);
+  }
+  #accents button.on{border-color:var(--ink); transform:scale(1.1);}
+  #look .fontchip{font-size:.95rem;}
+  .cc .hue::-webkit-slider-thumb{background:var(--c-accent);}
+  .cc .hue::-moz-range-thumb{background:var(--c-accent);}
+  .cc .huewrap .now{background:var(--c-accent);}
+  .cc .huewrap .lbl{flex:0 0 auto; font-size:.87rem;}
+  .optrow.dots{gap:9px;}
+  .dot.themed{opacity:.6;}
+  /* "same as the planner": half its colour, half page, with a dashed edge */
+  .dot.linked{background-image:linear-gradient(135deg, transparent 50%, var(--c-raise) 50%) !important;
+              border:2px dashed color-mix(in oklab, var(--c-text) 55%, transparent);}
+  .dot.linked.on{border-style:solid; border-color:var(--c-text);}
+  .dot[title="White"]{box-shadow:inset 0 0 0 1px rgba(0,0,0,.25), 0 3px 6px -3px rgba(0,0,0,.5);}
+  .dot[title="Black"]{box-shadow:inset 0 0 0 1px rgba(255,255,255,.3), 0 3px 6px -3px rgba(0,0,0,.5);}
+  .colorpick{
+    -webkit-appearance:none; appearance:none; flex:0 0 auto; width:46px; height:38px; padding:3px;
+    border-radius:11px; border:1px solid var(--c-rule); background:var(--c-raise); cursor:pointer;
+  }
+  .colorpick.on{border-color:var(--c-accent);}
+  .colorpick::-webkit-color-swatch-wrapper{padding:0;}
+  .colorpick::-webkit-color-swatch{border:none; border-radius:8px;}
+  .colorpick::-moz-color-swatch{border:none; border-radius:8px;}
+  .pickl{display:inline-flex; align-items:center; gap:8px; font-size:.87rem; margin-right:4px;}
+  .themechip{display:inline-flex; align-items:center; gap:8px;}
+  .themechip .pv{flex:0 0 auto; width:14px; height:14px; border-radius:50%; display:block;}
 
   #toast{
-    position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(14px);
-    background:var(--raise); border:1px solid var(--rule); color:var(--text);
-    font-size:13px; padding:10px 17px; border-radius:999px; opacity:0;
-    transition:opacity .18s, transform .18s; pointer-events:none; z-index:97; max-width:88vw;
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(14px) rotate(-1deg);
+    background:var(--paper-2); border:1px solid var(--edge); color:var(--ink);
+    font-size:.87rem; padding:10px 17px; border-radius:6px; opacity:0;
+    box-shadow:0 14px 26px -12px var(--shade);
+    transition:opacity .18s, transform calc(.24s * var(--spd)) var(--ease-out); pointer-events:none; z-index:97; max-width:88vw;
   }
-  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0) rotate(-1deg);}
 </style>
 </head>
 <body>
 
-<div class="page" id="home">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10" cy="7" r="1.1"/><circle cx="14.5" cy="7" r="1.1"/><circle cx="17" cy="11" r="1.1"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-sticker" viewBox="0 0 24 24"><path d="M15.5 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h7l8-8V6a3 3 0 0 0-3-3z"/><path d="M13 21v-5a3 3 0 0 1 3-3h5"/><path d="M8.5 10.5h.01M13.5 10.5h.01M8.8 14c.9.8 2.1 1 3.2.6"/></symbol>
+</svg>
+<canvas id="desk" aria-hidden="true"></canvas>
 
-  <div class="rail">
+<div class="page" id="home">
+ <div class="book paper" id="book">
+  <div class="spine" aria-hidden="true"></div>
+
+  <div class="rail leaf paper">
     <div id="clock">--:--<small>--</small></div>
     <div id="datum">Loading</div>
     <div id="runline"><b id="streakNum">1</b> day run</div>
@@ -692,18 +1215,19 @@
       <div class="t"><span id="dayDone">—</span><b id="dayPct">0%</b></div>
       <div class="track"><i id="dayFill" style="width:0%"></i></div>
     </div>
-    <nav>
-      <button class="nav on" data-sec="day">Day</button>
-      <button class="nav" data-sec="due">Due</button>
-      <button class="nav" data-sec="att">Attendance</button>
-      <button class="nav" data-sec="focus">Focus</button>
-      <button class="nav" data-sec="tools">Tools</button>
-      <button class="nav" data-sec="load">Load</button>
-    </nav>
-    <div id="accents"><span>Accent</span></div>
+    <button class="lookbtn" id="lookBtn" type="button"><i class="sw8"></i>Look</button>
   </div>
 
-  <main>
+  <nav class="tabs" aria-label="Sections">
+    <button class="nav on" data-sec="day">Day</button>
+    <button class="nav" data-sec="due">Due</button>
+    <button class="nav" data-sec="att">Attendance</button>
+    <button class="nav" data-sec="focus">Focus</button>
+    <button class="nav" data-sec="tools">Tools</button>
+    <button class="nav" data-sec="load">Load</button>
+  </nav>
+
+  <main class="leaf paper" id="mainLeaf">
     <div class="finder">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
       <input id="q" type="text" placeholder="Find a class, task or exam" autocomplete="off"
@@ -825,6 +1349,7 @@
       <div id="loadHost"></div>
     </section>
   </main>
+ </div>
 
   <div class="aside">
     <div class="card">
@@ -900,7 +1425,8 @@
     <span id="pchip" class="hidden"><i></i><b id="ptext">not here</b></span>
     <button id="nudgeBtn">Nudge</button>
     <button id="usBtn">Us</button>
-    <button id="gearBtn" aria-label="Settings">⚙</button>
+    <button id="lookChatBtn" aria-label="Look"><svg class="i"><use href="#i-palette"/></svg></button>
+    <button id="gearBtn" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
     <button id="lockBtn">Close</button>
   </header>
   <div id="ruleNote"></div>
@@ -910,11 +1436,20 @@
   <div id="replybar" class="hidden">
     <span>Replying to</span>
     <span class="rq" id="replyText"></span>
-    <button id="replyCancel" aria-label="Cancel reply">&times;</button>
+    <button id="replyCancel" aria-label="Cancel reply"><svg class="i"><use href="#i-x"/></svg></button>
   </div>
   <div id="quick"></div>
+  <div id="stickers" class="hidden">
+    <div class="stkhead">
+      <b id="stkTitle">Stickers</b>
+      <button class="chip" id="stkEdit" type="button">Edit tray</button>
+      <button class="chip" id="stkClose" type="button" aria-label="Close stickers"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="stkBody"></div>
+    <div class="stkhint" id="stkHint">Tap to send. Hold one to preview it on your screen only.</div>
+  </div>
   <div id="composer">
-    <button id="attachBtn" aria-label="Send a picture">▣</button>
+    <button id="attachBtn" aria-label="Send a picture"><svg class="i"><use href="#i-image"/></svg></button>
     <textarea id="input" rows="1" placeholder="Write a note" enterkeyhint="send"
               autocapitalize="sentences" autocorrect="off" spellcheck="false"
               autocomplete="off"></textarea>
@@ -937,22 +1472,7 @@
 <div id="cfgwrap" class="hidden">
   <div id="cfg">
     <h3>Chat settings</h3>
-    <div class="cfgsub">Look is yours alone. Rules apply to both of you.</div>
-
-    <div class="grp">
-      <div class="gt">Accent</div>
-      <div class="gn">Used for your bubbles, the countdown and the send button.</div>
-      <div class="optrow" id="cfgAccent"></div>
-    </div>
-
-    <div class="grp">
-      <div class="gt">Theme</div>
-      <div class="optrow" id="cfgBg"></div>
-      <div class="gt" style="margin-top:6px;">Bubble shape</div>
-      <div class="optrow" id="cfgShape"></div>
-      <div class="gt" style="margin-top:6px;">Text size</div>
-      <div class="optrow" id="cfgSize"></div>
-    </div>
+    <div class="cfgsub">These rules apply to both of you. Colours and the look of the chat are under the palette button.</div>
 
     <div class="grp">
       <div class="gt">Disappearing messages</div>
@@ -1006,6 +1526,109 @@
 
     <div class="danger" style="margin-top:16px;">
       <button class="btn go" id="cfgDone">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="lookwrap" class="hidden">
+  <div id="look" class="paper" role="dialog" aria-labelledby="lookTitle">
+    <h3 id="lookTitle">Look</h3>
+    <div class="cfgsub" id="lookSub">Kept on this device only. Changes show as you make them.</div>
+
+    <div class="grp">
+      <div class="gt">Night and day</div>
+      <div class="optrow"><span class="lbl">Always night</span>
+        <button class="toggle" id="lkNight" aria-label="Always night"></button></div>
+      <div class="gn">When off, it follows your phone's light or dark setting.</div>
+    </div>
+
+    <div class="grp" id="lkGrpColour">
+      <div class="gt">Colour</div>
+      <div class="gn">One colour for the whole notebook: highlights, tabs, buttons.</div>
+      <div class="huewrap">
+        <i class="now" aria-hidden="true"></i>
+        <input id="lookHue" class="hue" type="range" min="0" max="359" step="1" aria-label="Colour hue">
+      </div>
+      <div id="accents"><span>Presets</span></div>
+    </div>
+
+    <div class="cc hidden" id="lkChatColours">
+    <div class="grp">
+      <div class="gt">Accent</div>
+      <div class="gn">Used for your bubbles, the countdown and the send button.</div>
+      <div class="optrow dots" id="cfgAccent"></div>
+      <div class="huewrap">
+        <i class="now" id="cfgNowAcc" aria-hidden="true"></i>
+        <input id="cfgHue" class="hue" type="range" min="0" max="359" step="1" aria-label="Accent colour hue">
+        <input id="cfgPick" class="colorpick" type="color" aria-label="Pick any accent colour">
+      </div>
+    </div>
+
+    <div class="grp">
+      <div class="gt">Theme</div>
+      <div class="optrow" id="cfgBg"></div>
+      <div class="huewrap hidden" id="cfgOwnRow">
+        <span class="lbl">Your own theme</span>
+        <input id="cfgOwnHue" class="hue" type="range" min="0" max="359" step="1" aria-label="Your own theme's colour">
+      </div>
+      <div class="gt" style="margin-top:6px;">Bubble colours</div>
+      <div class="optrow">
+        <label class="pickl">Mine <input id="cfgMineCol" class="colorpick" type="color" aria-label="Colour of my bubbles"></label>
+        <label class="pickl">Hers <input id="cfgTheirsCol" class="colorpick" type="color" aria-label="Colour of her bubbles"></label>
+        <button class="chip" id="cfgBubReset" type="button">Theme's own</button>
+      </div>
+      <div class="gt" style="margin-top:6px;">Bubble shape</div>
+      <div class="optrow" id="cfgShape"></div>
+      <div class="gt" style="margin-top:6px;">Note text size</div>
+      <div class="optrow" id="cfgSize"></div>
+    </div>
+    </div>
+    <div class="grp hidden" id="lkChatGrp">
+      <div class="gt">Background</div>
+      <div class="gn">What the notes float over. Notebook desk is the plain page on the desk.</div>
+      <div class="optrow" id="lkScene"></div>
+      <div class="gt">Notes</div>
+      <div class="gn">How notes sit on the page.</div>
+      <div class="optrow" id="lkNotes"></div>
+    </div>
+
+    <div class="grp">
+      <div class="gt">Desk</div>
+      <div class="optrow" id="lkDesk"></div>
+      <div class="gt" id="lkPaperLbl">Paper</div>
+      <div class="optrow" id="lkPaper"></div>
+    </div>
+
+    <div class="grp">
+      <div class="gt">Lettering</div>
+      <div class="optrow" id="lkFont"></div>
+      <div class="optrow"><span class="lbl">Handwritten headings</span>
+        <button class="toggle" id="lkHand" aria-label="Handwritten headings"></button></div>
+      <div class="gt" id="lkSizeLbl">Text size</div>
+      <div class="optrow" id="lkSize"></div>
+    </div>
+
+    <div class="grp">
+      <div class="gt">Spacing and corners</div>
+      <div class="optrow" id="lkDensity"></div>
+      <div class="optrow" id="lkCorners"></div>
+    </div>
+
+
+    <div class="grp">
+      <div class="gt">3D and motion</div>
+      <div class="gn">Full brings the lamp-lit desk, the tilt and turning pages. Light keeps
+        the pages still. Off is flat and quickest on battery. A phone set to reduce
+        motion always gets the calm version.</div>
+      <div class="gn hidden" id="lkShared">These two are shared by the planner and the chat.</div>
+      <div class="optrow" id="lk3d"></div>
+      <div class="gt">Animation speed</div>
+      <div class="optrow" id="lkSpeed"></div>
+    </div>
+
+    <div class="danger" style="margin-top:12px;">
+      <button class="btn quiet" id="lkReset" type="button">Reset the look</button>
+      <button class="btn go" id="lkDone" type="button">Done</button>
     </div>
   </div>
 </div>
@@ -1299,7 +1922,7 @@
       block.style.height = Math.max(30, (minutes(c.end) - minutes(c.start)) * PPM - 3) + "px";
       block.style.left = ((laneOf.get(c.id) || 0) * width) + "%";
       block.style.width = "calc(" + width + "% - 5px)";
-      block.style.borderLeftColor = c.color || COLORS[0];
+      block.style.setProperty("--cc", c.color || COLORS[0]);
       block.innerHTML = '<div class="bt"></div><div class="bs"></div>';
       block.querySelector(".bt").textContent = c.title;
       block.querySelector(".bs").textContent =
@@ -1717,6 +2340,7 @@
     document.documentElement.style.setProperty("--cyan", col);
     store("cad_accent", col);
     paintAccents();
+    if(lookReady) onAccentChanged();
   }
 
   function paintAccents(){
@@ -2446,12 +3070,60 @@
       text:"#e7f3ec", dim:"#4f6b5d", haze:"rgba(127,224,171,.11)" }],
     ["Ember", { bg:"#100c08", panel:"#19130d", raise:"#231a12", theirs:"#231a12",
       mine:"linear-gradient(158deg,#8a5a1e,#5c3312)", accent:"#ffc24d",
-      text:"#f6eee2", dim:"#726150", haze:"rgba(255,194,77,.11)" }]
+      text:"#f6eee2", dim:"#726150", haze:"rgba(255,194,77,.11)" }],
+    // The wider set. Each keeps the same shape so it works in day and night.
+    ["Ocean", { bg:"#06101a", panel:"#0b1826", raise:"#112234", theirs:"#112234",
+      mine:"linear-gradient(158deg,#1a5f8f,#0f3a5c)", accent:"#4fc3ff",
+      text:"#e6f3fb", dim:"#557089", haze:"rgba(79,195,255,.11)" }],
+    ["Rose Gold", { bg:"#140d0d", panel:"#1e1414", raise:"#2a1c1b", theirs:"#2a1c1b",
+      mine:"linear-gradient(158deg,#b76e5d,#7d4438)", accent:"#f4b6a0",
+      text:"#f8ebe6", dim:"#7d625b", haze:"rgba(244,182,160,.12)" }],
+    ["Forest", { bg:"#070f0a", panel:"#0d1810", raise:"#142218", theirs:"#142218",
+      mine:"linear-gradient(158deg,#2f5d3a,#1c3b24)", accent:"#9bd77c",
+      text:"#e8f2e6", dim:"#56705a", haze:"rgba(155,215,124,.10)" }],
+    ["Galaxy", { bg:"#0a0814", panel:"#120f22", raise:"#1b1732", theirs:"#1b1732",
+      mine:"linear-gradient(158deg,#4b2d91,#2a1a5c)", accent:"#ff8ef0",
+      text:"#eee9ff", dim:"#6a6290", haze:"rgba(255,142,240,.10)" }],
+    ["Candy", { bg:"#150a12", panel:"#1f0f1b", raise:"#2b1526", theirs:"#2b1526",
+      mine:"linear-gradient(158deg,#e0518f,#a52a6c)", accent:"#7af0ff",
+      text:"#fff0f8", dim:"#86607a", haze:"rgba(255,95,162,.12)" }],
+    ["Coffee", { bg:"#0f0b08", panel:"#19120d", raise:"#241a13", theirs:"#241a13",
+      mine:"linear-gradient(158deg,#7a5232,#4e331f)", accent:"#e3b98a",
+      text:"#f4ebe1", dim:"#75604e", haze:"rgba(227,185,138,.10)" }],
+    ["Neon", { bg:"#050507", panel:"#0b0b12", raise:"#13131e", theirs:"#13131e",
+      mine:"linear-gradient(158deg,#00a891,#00657a)", accent:"#39ff88",
+      text:"#eafff4", dim:"#4d5a66", haze:"rgba(57,255,136,.10)" }],
+    ["Sakura", { bg:"#120c10", panel:"#1c1219", raise:"#281a23", theirs:"#281a23",
+      mine:"linear-gradient(158deg,#c46f93,#8a4263)", accent:"#ffc4dd",
+      text:"#fbeef4", dim:"#80677a", haze:"rgba(255,196,221,.12)" }],
+    ["Ice", { bg:"#080d12", panel:"#0f1720", raise:"#17222e", theirs:"#17222e",
+      mine:"linear-gradient(158deg,#4f83a8,#2f5674)", accent:"#bfe9ff",
+      text:"#eef6fb", dim:"#5f7486", haze:"rgba(191,233,255,.10)" }],
+    ["Wine", { bg:"#11070a", panel:"#1b0c11", raise:"#26121a", theirs:"#26121a",
+      mine:"linear-gradient(158deg,#7d1f3a,#4e1224)", accent:"#ff8fa8",
+      text:"#f7e8ec", dim:"#7a5560", haze:"rgba(255,143,168,.11)" }],
+    ["Sunset Beach", { bg:"#120a0a", panel:"#1c1012", raise:"#28171a", theirs:"#28171a",
+      mine:"linear-gradient(158deg,#d9573f,#a83a68)", accent:"#ffd27a",
+      text:"#fff1ea", dim:"#84635c", haze:"rgba(255,126,95,.12)" }],
+    ["Aurora", { bg:"#050d0f", panel:"#0a171a", raise:"#102326", theirs:"#102326",
+      mine:"linear-gradient(158deg,#1f8a78,#3b4fa8)", accent:"#7cffcb",
+      text:"#e6fbf6", dim:"#4f6f6b", haze:"rgba(124,255,203,.10)" }],
+    // Fixed: these two look the same by day and by night.
+    ["Paper White", { fixed:true, bg:"#f7f6f2", panel:"#ffffff", raise:"#efede7", theirs:"#ffffff",
+      mine:"linear-gradient(158deg,#e3ebff,#d2dffa)", accent:"#2f5bd3",
+      text:"#1b1f2a", dim:"#6b7080", haze:"rgba(47,91,211,.07)", rule:"rgba(27,31,42,.10)" }],
+    ["True Black", { fixed:true, bg:"#000000", panel:"#000000", raise:"#111111", theirs:"#1a1a1a",
+      mine:"linear-gradient(158deg,#2e2e2e,#1f1f1f)", accent:"#ffffff",
+      text:"#f2f2f2", dim:"#7a7a7a", haze:"rgba(255,255,255,0)" }]
   ];
+  const OWN_THEME = "Your own";
 
   // An empty accent means "whatever the theme uses". Named apart from the
   // planner's own accent list, which is a different setting entirely.
-  const CHAT_ACCENTS = ["", "#35e5ff", "#ff8ab8", "#ffb067", "#c0a3ff", "#7fe0ab", "#ffc24d"];
+  // "" is the theme's own, "look" follows the planner's colour. White and black
+  // are real choices: whatever sits on them flips to stay readable.
+  const CHAT_ACCENTS = ["", "look", "#35e5ff", "#ff8ab8", "#ffb067", "#c0a3ff", "#7fe0ab", "#ffc24d",
+    "#4f8cff", "#00d1b2", "#ff5f5f", "#c6f432", "#ff7ae0", "#f5d0a9", "#ffffff", "#000000"];
 
   const SKINS = {
     shape: [["Round","22px"],["Soft","18px"],["Square","8px"]],
@@ -2460,9 +3132,75 @@
 
   let skin = load("cad_skin", { theme:"Midnight", accent:"", shape:"18px", size:"16px" });
 
+  // ---- colour arithmetic, on plain #rrggbb ----
+  function hexRgb(hex){
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+    if(!m) return null;
+    const n = parseInt(m[1], 16);
+    return [n >> 16, (n >> 8) & 255, n & 255];
+  }
+  const rgbHex = (c) => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+  function mixHex(a, b, t){                       // t = how much of b
+    const x = hexRgb(a), y = hexRgb(b);
+    if(!x || !y) return a;
+    return rgbHex(x.map((v, i) => v + (y[i] - v) * t));
+  }
+  function lumOf(hex){
+    const c = hexRgb(hex);
+    if(!c) return 0.5;
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  }
+  const contrastOf = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const inkOn = (hex) => lumOf(hex) > 0.36 ? "#0b1016" : "#ffffff";
+  const isHex = (v) => !!hexRgb(v);
+
+  // A whole theme from one hue: the room, both bubbles and the accent.
+  function ownTheme(hue){
+    const h = ((Number(hue) % 360) + 360) % 360;
+    const acc = hslHex(h, 85, 66);
+    const c = hexRgb(acc);
+    return { bg:hslHex(h, 30, 5), panel:hslHex(h, 28, 8), raise:hslHex(h, 26, 12), theirs:hslHex(h, 26, 12),
+      mine:"linear-gradient(158deg," + hslHex(h, 52, 32) + "," + hslHex(h, 52, 21) + ")", accent:acc,
+      text:hslHex(h, 30, 94), dim:hslHex(h, 14, 46),
+      haze:"rgba(" + c.join(",") + ",.12)" };
+  }
+
+  function themeBase(){
+    if(skin.theme === OWN_THEME) return ownTheme(skin.hue ?? 200);
+    return (THEMES.find(x => x[0] === skin.theme) || THEMES[0])[1];
+  }
+
+  // Any dark theme by daylight: its own colour, laid on white paper.
+  function dayTheme(t){
+    const a = isHex(t.accent) ? t.accent : "#35e5ff";
+    const c = hexRgb(a);
+    return { bg:"#fbfaf6", panel:"#f3f1ec", raise:"#ffffff", theirs:"#ffffff",
+      mine:"linear-gradient(158deg," + mixHex(a, "#ffffff", 0.66) + "," + mixHex(a, "#ffffff", 0.78) + ")",
+      accent:a, text:"#1c2230", dim:"#5d6678",
+      haze:"rgba(" + c.join(",") + ",.10)", rule:"rgba(28,34,48,.10)" };
+  }
+
+  // The accent you picked, nudged only as far as it must go to stay visible on
+  // this theme's background.
+  function fitAccent(acc, bg, text){
+    if(!isHex(acc) || !isHex(bg)) return acc;
+    let out = acc;
+    for(let i = 1; i <= 6 && contrastOf(out, bg) < 2.4; i++) out = mixHex(acc, text, i * 0.12);
+    return out;
+  }
+
+  // A custom bubble: the colour you chose, a slightly deeper shade under it,
+  // and text that reads on top of it.
+  function bubbleOf(hex){
+    return { fill:"linear-gradient(158deg," + hex + "," + mixHex(hex, "#000000", 0.18) + ")", ink:inkOn(hex) };
+  }
+
   function applySkin(){
     const root = document.documentElement.style;
-    const t = (THEMES.find(x => x[0] === skin.theme) || THEMES[0])[1];
+    const night = document.documentElement.dataset.mood !== "day";
+    const base = themeBase();
+    const t = (night || base.fixed) ? base : dayTheme(base);
     root.setProperty("--c-bg", t.bg);
     root.setProperty("--c-panel", t.panel);
     root.setProperty("--c-raise", t.raise);
@@ -2470,11 +3208,29 @@
     root.setProperty("--c-mine", t.mine);
     root.setProperty("--c-text", t.text);
     root.setProperty("--c-dim", t.dim);
-    root.setProperty("--c-accent", skin.accent || t.accent);
+    if(t.rule) root.setProperty("--c-rule", t.rule); else root.removeProperty("--c-rule");
+    // Only real #rrggbb colours ever reach the stylesheet, whatever is in storage.
+    const planCol = load("cad_accent", "#35e5ff");
+    let acc = skin.accent === "look" ? (isHex(planCol) ? planCol : "#35e5ff")
+            : (isHex(skin.accent) ? skin.accent : base.accent);
+    acc = fitAccent(acc, t.bg, t.text);
+    root.setProperty("--c-accent", acc);
+    root.setProperty("--c-on-accent", isHex(acc) ? inkOn(acc) : "#0b1016");
     root.setProperty("--c-haze", t.haze);
+    // Two-tone: your bubble and hers can each have a colour of their own.
+    for(const [key, prop] of [["mineCol","mine"],["theirsCol","theirs"]]){
+      if(isHex(skin[key])){
+        const b = bubbleOf(skin[key]);
+        root.setProperty("--c-" + prop, b.fill);
+        root.setProperty("--c-" + prop + "-ink", b.ink);
+      }else{
+        root.removeProperty("--c-" + prop + "-ink");
+      }
+    }
     root.setProperty("--c-radius", skin.shape);
     root.setProperty("--c-size", skin.size);
     store("cad_skin", skin);
+    if(lookReady){ const rgb = hexRgb(acc); if(rgb) desk.setAccent(rgb.map(v => v / 255)); }
   }
 
   // ===========================================================================
@@ -2568,21 +3324,55 @@
   function paintCfg(){
     const acc = el("cfgAccent");
     acc.innerHTML = "";
-    const themeAccent = (THEMES.find(x => x[0] === skin.theme) || THEMES[0])[1].accent;
+    const themeAccent = themeBase().accent;
+    const plannerCol = load("cad_accent", "#35e5ff");
     for(const col of CHAT_ACCENTS){
       const b = document.createElement("button");
-      b.className = "dot" + (col === skin.accent ? " on" : "");
-      b.style.background = col || themeAccent;
-      b.style.opacity = col ? "1" : ".55";
-      b.setAttribute("aria-label", col ? "Accent " + col : "Use the theme's own");
+      b.type = "button";
+      b.className = "dot" + (col === skin.accent ? " on" : "") + (col === "" ? " themed" : "") + (col === "look" ? " linked" : "");
+      b.style.background = col === "look" ? plannerCol : (col || themeAccent);
+      b.setAttribute("aria-label", col === "" ? "Use the theme's own" : col === "look" ? "Same as the planner's colour"
+        : col === "#ffffff" ? "White" : col === "#000000" ? "Black" : "Accent " + col);
+      b.title = b.getAttribute("aria-label");
       b.addEventListener("click", () => { skin.accent = col; applySkin(); paintCfg(); });
       acc.appendChild(b);
     }
+    // Your own accent: a free picker and the same hue slider as the planner's.
+    const custom = isHex(skin.accent) && !CHAT_ACCENTS.includes(skin.accent);
+    const shown = skin.accent === "look" ? plannerCol : (isHex(skin.accent) ? skin.accent : (isHex(themeAccent) ? themeAccent : "#35e5ff"));
+    if(document.activeElement !== el("cfgPick")) el("cfgPick").value = shown;
+    el("cfgPick").classList.toggle("on", custom);
+    if(document.activeElement !== el("cfgHue")) el("cfgHue").value = String(Math.round(hueOf(shown)));
+    el("cfgNowAcc").style.background = shown;
+
     const shapeName = (SKINS.shape.find(s => s[1] === skin.shape) || SKINS.shape[1])[0];
     const sizeName  = (SKINS.size.find(s => s[1] === skin.size) || SKINS.size[1])[0];
 
-    chipRow("cfgBg", THEMES.map(t => t[0]), skin.theme,
-      (v) => { skin.theme = v; applySkin(); paintCfg(); });
+    // Themes, each with a dab of its own bubble colour.
+    const host = el("cfgBg");
+    host.innerHTML = "";
+    for(const name of [...THEMES.map(t => t[0]), OWN_THEME]){
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip themechip" + (name === skin.theme ? " on" : "");
+      const pv = document.createElement("i");
+      pv.className = "pv";
+      const t = name === OWN_THEME ? ownTheme(skin.hue ?? 200) : THEMES.find(x => x[0] === name)[1];
+      pv.style.background = t.mine;
+      pv.style.boxShadow = "0 0 0 2px " + t.bg + ", 0 0 0 3px " + (t.accent || "#888");
+      b.appendChild(pv);
+      b.appendChild(document.createTextNode(name));
+      b.addEventListener("click", () => { skin.theme = name; applySkin(); paintCfg(); });
+      host.appendChild(b);
+    }
+    el("cfgOwnRow").classList.toggle("hidden", skin.theme !== OWN_THEME);
+    if(document.activeElement !== el("cfgOwnHue")) el("cfgOwnHue").value = String(skin.hue ?? 200);
+    // Two-tone bubbles
+    const tb = themeBase();
+    const firstOf = (g) => { const m = /#[0-9a-f]{6}/i.exec(String(g || "")); return m ? m[0] : "#888888"; };
+    if(document.activeElement !== el("cfgMineCol")) el("cfgMineCol").value = isHex(skin.mineCol) ? skin.mineCol : firstOf(tb.mine);
+    if(document.activeElement !== el("cfgTheirsCol")) el("cfgTheirsCol").value = isHex(skin.theirsCol) ? skin.theirsCol : (isHex(tb.theirs) ? tb.theirs : "#222222");
+    el("cfgBubReset").classList.toggle("on", !isHex(skin.mineCol) && !isHex(skin.theirsCol));
     chipRow("cfgShape", SKINS.shape.map(s => s[0]), shapeName,
       (v) => { skin.shape = SKINS.shape.find(s => s[0] === v)[1]; applySkin(); paintCfg(); });
     chipRow("cfgSize", SKINS.size.map(s => s[0]), sizeName,
@@ -3347,10 +4137,22 @@
     ["👍","burst"],  ["🫡","burst"],  ["❤️","rise"],   ["😍","rise"],
     ["🤦‍♀️","tumble"], ["🤦‍♂️","tumble"], ["🙌","rise"],   ["🥰","rise"],
     ["😔","fall"],   ["😒","zoom"],   ["🤭","zoom"],   ["🫣","zoom"],
-    ["😳","fall"],   ["🤬","burst"],  ["😡","burst"],  ["💋","rise"]
+    ["😳","fall"],   ["🤬","burst"],  ["😡","burst"],  ["💋","rise"],
+    // The sticker sheet's wider set. The first twenty above stay the default tray.
+    ["💖","depth"],  ["🫶","depth"],  ["🫂","depth"],  ["💞","spiral"],
+    ["🌸","spiral"], ["🌙","orbit"],  ["⭐","orbit"],   ["🪐","orbit"],
+    ["✨","firework"],["🎉","firework"],["🎆","firework"],["🥳","burst"],
+    ["💯","burst"],  ["👏","burst"],  ["😤","burst"],  ["🌧️","rain"],
+    ["😢","rain"],   ["💔","fall"],   ["🥺","beat"],   ["❤️‍🔥","beat"],
+    ["😚","rise"],   ["🤍","rise"],   ["🔥","rise"],   ["🌹","fall"],
+    ["😎","zoom"],   ["🤗","zoom"],   ["👀","zoom"],   ["🙄","zoom"],
+    ["😴","zoom"],   ["🙈","zoom"],   ["😜","tumble"], ["🤪","tumble"],
+    ["📚","tumble"], ["☕","rise"],   ["🍫","fall"],   ["🫠","fall"]
   ];
   const FX_MOTION = new Map(FX);
-  const FX_COUNT = { rise:16, fall:16, burst:14, tumble:14, zoom:1 };
+  const FX_COUNT = { rise:16, fall:16, burst:14, tumble:14, zoom:1,
+                     depth:9, spiral:18, orbit:12, firework:33, rain:26, beat:1 };
+  let fwCenters = [];
   // Read live, so turning reduced motion on mid-session takes effect at once.
   const calmQuery = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   const isCalm = () => !!(calmQuery && calmQuery.matches);
@@ -3377,16 +4179,72 @@
       if(navigator.vibrate) navigator.vibrate([20, 40, 20]);
     }
     const n = FX_COUNT[motion] || 12;
+    if(motion === "firework"){
+      fwCenters = [0,1,2].map(() => [rnd(18, 82), rnd(18, 48)]);
+    }
     for(let i = 0; i < n; i++) spawn(stage, emoji, motion, i, n);
   }
 
   function spawn(stage, emoji, motion, i, n){
     const s = document.createElement("span");
     s.textContent = emoji;
-    const dur = motion === "zoom" ? 1500 : rnd(2100, 3400);
-    const delay = motion === "zoom" ? 0 : (i / n) * rnd(260, 620);
+    const dur = motion === "zoom" ? 1500 : motion === "beat" ? 1900
+              : motion === "rain" ? rnd(1300, 2200) : motion === "firework" ? rnd(1300, 1900)
+              : rnd(2100, 3400);
+    let delay = motion === "zoom" || motion === "beat" ? 0 : (i / n) * rnd(260, 620);
 
-    if(motion === "zoom"){
+    if(motion === "beat"){
+      s.style.left = "50%";
+      s.style.top = "46%";
+      s.style.fontSize = "112px";
+      s.style.animation = "fxBeat " + dur + "ms cubic-bezier(.23,1,.32,1) forwards";
+    }else if(motion === "depth"){
+      s.style.left = rnd(30, 70) + "vw";
+      s.style.top = rnd(30, 62) + "vh";
+      s.style.setProperty("--dx", rnd(-40, 40) + "vw");
+      s.style.setProperty("--dy", rnd(-30, 30) + "vh");
+      s.style.setProperty("--rot", rnd(-40, 40) + "deg");
+      s.style.fontSize = rnd(46, 66) + "px";
+      delay = i * rnd(150, 260);
+      s.style.animation = "fxDepth " + dur + "ms cubic-bezier(.4,0,.8,.7) " + delay + "ms forwards";
+    }else if(motion === "spiral"){
+      s.style.left = "50%";
+      s.style.top = "48%";
+      s.style.setProperty("--a", (i / n) * 360 + "deg");
+      s.style.setProperty("--r", rnd(34, 58) + "vmin");
+      s.style.setProperty("--sc", rnd(0.8, 1.3));
+      s.style.fontSize = rnd(24, 38) + "px";
+      s.style.animation = "fxSpiral " + dur + "ms cubic-bezier(.23,1,.32,1) " + delay + "ms forwards";
+    }else if(motion === "orbit"){
+      s.style.left = "50%";
+      s.style.top = "50%";
+      s.style.setProperty("--a", (i / n) * 360 + "deg");
+      s.style.setProperty("--R", rnd(26, 36) + "vmin");
+      s.style.fontSize = rnd(28, 40) + "px";
+      s.style.animation = "fxOrbit " + dur + "ms linear " + (delay * 0.3) + "ms forwards";
+    }else if(motion === "firework"){
+      const per = Math.ceil(n / 3), g = Math.min(2, Math.floor(i / per));
+      const c = fwCenters[g] || [50, 35];
+      const ang = rnd(0, Math.PI * 2), dist = rnd(10, 26);
+      s.style.left = c[0] + "vw";
+      s.style.top = c[1] + "vh";
+      s.style.setProperty("--dx", (Math.cos(ang) * dist) + "vmin");
+      s.style.setProperty("--dy", (Math.sin(ang) * dist) + "vmin");
+      s.style.setProperty("--rot", rnd(-120, 120) + "deg");
+      s.style.setProperty("--sc", rnd(0.6, 1.1));
+      s.style.fontSize = rnd(20, 32) + "px";
+      delay = g * 380 + rnd(0, 60);
+      s.style.animation = "fxSpark " + dur + "ms cubic-bezier(.15,.7,.3,1) " + delay + "ms forwards";
+    }else if(motion === "rain"){
+      s.style.left = rnd(2, 94) + "vw";
+      s.style.top = "0";
+      s.style.setProperty("--dx", rnd(-4, 4) + "vw");
+      s.style.setProperty("--rot", rnd(-30, 30) + "deg");
+      s.style.setProperty("--sc", rnd(0.7, 1));
+      s.style.fontSize = rnd(16, 26) + "px";
+      delay = (i / n) * rnd(700, 1100);
+      s.style.animation = "fxFall " + dur + "ms linear " + delay + "ms forwards";
+    }else if(motion === "zoom"){
       s.style.left = "50%";
       s.style.top = "46%";
       s.style.fontSize = "108px";
@@ -3423,23 +4281,193 @@
   }
 
   // Left out of the plain chat.
-  const PLAIN_SKIP = new Set(["😘","💋"]);
+  const PLAIN_SKIP = new Set(["😘","💋","😚"]);
   let trayPlain = null;
 
-  function paintTray(plainBook){
-    if(trayPlain === plainBook) return;
+  // Your own tray: which stickers sit in the row and in what order. Kept on this
+  // device. Anything not in the catalogue is dropped, so a stale list can never
+  // send something the other side would not play.
+  const DEFAULT_TRAY = FX.slice(0, 20).map(x => x[0]);
+  function myTray(){
+    const t = load("cad_tray", null);
+    const ok = Array.isArray(t) ? t.filter(g => FX_MOTION.has(g)) : [];
+    return ok.length ? [...new Set(ok)] : DEFAULT_TRAY.slice();
+  }
+  const trayFor = (plainBook) => myTray().filter(g => !(plainBook && PLAIN_SKIP.has(g)));
+
+  // A sticker sends on tap. Held, it plays on your screen only, so you can see
+  // what it does before sending it.
+  function stickerButton(glyph, onTap, cls){
+    const b = document.createElement("button");
+    b.type = "button";
+    if(cls) b.className = cls;
+    const sp = document.createElement("span");
+    sp.textContent = glyph;
+    b.appendChild(sp);
+    b.setAttribute("aria-label", "React with " + glyph);
+    let t = null, held = false;
+    const down = () => { held = false; clearTimeout(t); t = setTimeout(() => { held = true; playFx(glyph); }, 460); };
+    const up = () => clearTimeout(t);
+    b.addEventListener("pointerdown", down);
+    ["pointerup","pointerleave","pointercancel"].forEach(ev => b.addEventListener(ev, up));
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+    b.addEventListener("click", (e) => { if(held){ held = false; e.preventDefault(); return; } onTap(glyph); });
+    return b;
+  }
+
+  function paintTray(plainBook, force){
+    if(!force && trayPlain === plainBook) return;
     trayPlain = plainBook;
     const host = el("quick");
     host.innerHTML = "";
-    for(const [glyph] of FX){
-      if(plainBook && PLAIN_SKIP.has(glyph)) continue;
-      const b = document.createElement("button");
-      b.textContent = glyph;
-      b.setAttribute("aria-label", "React with " + glyph);
-      b.addEventListener("click", () => sendFx(glyph));
-      host.appendChild(b);
-    }
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "stkopen" + (el("stickers").classList.contains("hidden") ? "" : " on");
+    open.setAttribute("aria-label", "Sticker sheet");
+    open.innerHTML = '<svg class="i"><use href="#i-sticker"/></svg>';
+    open.addEventListener("click", toggleStickers);
+    host.appendChild(open);
+    for(const glyph of trayFor(plainBook)) host.appendChild(stickerButton(glyph, sendFx));
   }
+
+  // ---- the sticker sheet ----------------------------------------------------
+  let stkEditing = false;
+
+  function toggleStickers(){
+    const sh = el("stickers");
+    const show = sh.classList.contains("hidden");
+    sh.classList.toggle("hidden", !show);
+    if(show){ stkEditing = false; paintStickers(); }
+    const btn = el("quick").querySelector(".stkopen");
+    if(btn) btn.classList.toggle("on", show);
+  }
+  function closeStickers(){
+    el("stickers").classList.add("hidden");
+    const btn = el("quick").querySelector(".stkopen");
+    if(btn) btn.classList.remove("on");
+  }
+
+  function saveTray(list){
+    store("cad_tray", list);
+    paintTray(trayPlain, true);
+  }
+
+  function paintStickers(){
+    const body = el("stkBody");
+    body.innerHTML = "";
+    const plainBook = !!trayPlain;
+    el("stkEdit").textContent = stkEditing ? "Done" : "Edit tray";
+    el("stkTitle").textContent = stkEditing ? "Your tray" : "Stickers";
+    el("stkHint").textContent = stkEditing
+      ? "Tap to add or take out. Drag one in your tray to move it."
+      : "Tap to send. Hold one to preview it on your screen only.";
+    const all = FX.map(x => x[0]).filter(g => !(plainBook && PLAIN_SKIP.has(g)));
+
+    if(!stkEditing){
+      const grid = document.createElement("div");
+      grid.className = "stkgrid";
+      for(const g of all) grid.appendChild(stickerButton(g, (x) => sendFx(x), "stk"));
+      body.appendChild(grid);
+      return;
+    }
+
+    const tray = myTray();
+    const shown = tray.filter(g => !(plainBook && PLAIN_SKIP.has(g)));
+    const lab1 = document.createElement("div");
+    lab1.className = "stklabel";
+    lab1.textContent = "In your tray, in order";
+    body.appendChild(lab1);
+    const mine = document.createElement("div");
+    mine.className = "stkgrid";
+    shown.forEach((g, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "stk inTray";
+      b.innerHTML = '<span></span><i class="n"></i>';
+      b.querySelector("span").textContent = g;
+      b.querySelector(".n").textContent = String(i + 1);
+      b.setAttribute("aria-label", "Take " + g + " out of the tray");
+      b.dataset.g = g;
+      dragToReorder(b, mine);
+      mine.appendChild(b);
+    });
+    body.appendChild(mine);
+
+    const lab2 = document.createElement("div");
+    lab2.className = "stklabel";
+    lab2.textContent = "All stickers";
+    body.appendChild(lab2);
+    const grid = document.createElement("div");
+    grid.className = "stkgrid";
+    for(const g of all){
+      const inTray = tray.includes(g);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "stk" + (inTray ? " inTray" : "");
+      b.innerHTML = "<span></span>";
+      b.querySelector("span").textContent = g;
+      b.setAttribute("aria-label", (inTray ? "Take " : "Add ") + g + (inTray ? " out of the tray" : " to the tray"));
+      b.addEventListener("click", () => {
+        const t = myTray();
+        const next = t.includes(g) ? t.filter(x => x !== g) : [...t, g];
+        if(!next.length){ toast("Keep at least one in the tray."); return; }
+        saveTray(next);
+        paintStickers();
+      });
+      grid.appendChild(b);
+    }
+    body.appendChild(grid);
+  }
+
+  // Press, drag over another tray sticker, let go: they swap places. A press that
+  // never moves is a tap, and a tap takes the sticker out of the tray.
+  function dragToReorder(b, host){
+    let start = null, ghost = null, over = null;
+    b.addEventListener("pointerdown", (e) => {
+      start = { x:e.clientX, y:e.clientY, id:e.pointerId };
+    });
+    b.addEventListener("pointermove", (e) => {
+      if(!start || e.pointerId !== start.id) return;
+      if(!ghost && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8){
+        try{ b.setPointerCapture(e.pointerId); }catch(err){}
+        ghost = b.cloneNode(true);
+        ghost.classList.add("ghost");
+        document.body.appendChild(ghost);
+        b.classList.add("dragging");
+      }
+      if(!ghost) return;
+      e.preventDefault();
+      ghost.style.left = (e.clientX - 24) + "px";
+      ghost.style.top = (e.clientY - 24) + "px";
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      over = hit && hit.closest ? hit.closest(".stk.inTray") : null;
+      if(over && !host.contains(over)) over = null;
+    });
+    const finish = (e, cancelled) => {
+      if(!start) return;
+      const wasDrag = !!ghost;
+      if(ghost){ ghost.remove(); ghost = null; b.classList.remove("dragging"); }
+      start = null;
+      if(cancelled) return;
+      if(!wasDrag){
+        const next = myTray().filter(x => x !== b.dataset.g);
+        if(!next.length){ toast("Keep at least one in the tray."); return; }
+        saveTray(next); paintStickers();
+        return;
+      }
+      if(over && over !== b){
+        const t = myTray(), i = t.indexOf(b.dataset.g), j = t.indexOf(over.dataset.g);
+        if(i >= 0 && j >= 0){ [t[i], t[j]] = [t[j], t[i]]; saveTray(t); paintStickers(); }
+      }
+      over = null;
+    };
+    b.addEventListener("pointerup", (e) => finish(e, false));
+    b.addEventListener("pointercancel", (e) => finish(e, true));
+    b.style.touchAction = "none";
+  }
+
+  el("stkEdit").addEventListener("click", () => { stkEditing = !stkEditing; paintStickers(); });
+  el("stkClose").addEventListener("click", closeStickers);
 
   let lastFx = 0, fxReady = false;
 
@@ -4555,7 +5583,7 @@
   function nativePickerFocused(){
     const a = document.activeElement;
     return !!(a && a.matches &&
-      a.matches('input[type="date"],input[type="time"],input[type="file"],select'));
+      a.matches('input[type="date"],input[type="time"],input[type="file"],input[type="color"],select'));
   }
 
   function leaveNotes(){
@@ -4623,6 +5651,658 @@
   setTimeout(checkBadge, 1500);
   setTimeout(checkBadge, 4000);
   setTimeout(warmUp, 1200);
+
+  // ===========================================================================
+  //  Look — how the notebook appears. Kept on this device only, under cad_look.
+  //  Nothing here is sent anywhere or touches a notebook's data or rules.
+  // ===========================================================================
+
+  var lookReady = false;      // var, so applyAccent can ask before this runs
+
+  // Two separate looks: the planner's (cad_look) and the chat's (cad_look_chat).
+  // 3D level and animation speed are about this phone, so they are shared and
+  // live with the planner's.
+  const LOOK_DEFAULT = { night:true, desk:"walnut", paper:"lined", font:"grotesk", hand:true,
+    size:"m", density:"cosy", corners:"soft", d3:"full", speed:"normal" };
+  const CHAT_DEFAULT = { night:true, desk:"walnut", paper:"lined", font:"grotesk", hand:true,
+    size:"m", density:"cosy", corners:"soft", notes:"bubbles", scene:"sky" };
+  const GLOBAL_KEYS = ["d3", "speed"];
+  const LOOK_OPTS = {
+    desk:[["walnut","Walnut"],["oak","Oak"],["slate","Slate"],["cork","Cork"]],
+    paper:[["lined","Lined"],["dots","Dots"],["grid","Grid"],["plain","Plain"]],
+    font:[["grotesk","Grotesk"],["humanist","Figtree"],["serif","Literata"],
+          ["rounded","Nunito"],["mono","Plex Mono"],["hand","Kalam"]],
+    size:[["s","Small"],["m","Medium"],["l","Large"],["xl","Larger"]],
+    density:[["compact","Compact"],["cosy","Cosy"],["roomy","Roomy"]],
+    corners:[["sharp","Sharp"],["soft","Soft"],["round","Round"]],
+    d3:[["full","Full"],["light","Light"],["off","Off"]],
+    speed:[["calm","Calm"],["normal","Normal"],["brisk","Brisk"]],
+    notes:[["bubbles","Bubbles"],["slips","Paper slips"],["ink","Ink"]],
+    scene:[["sky","Same sky"],["bokeh","Heart bokeh"],["sunset","Pink sunset"],["petals","Rose petals"],
+           ["fairy","Fairy lights"],["rain","Rainy window"],["golden","Golden hour"],["dapple","Sunlit wall"],["desk","Notebook desk"]]
+  };
+  // Scenes bright enough that words written straight on them need dark ink.
+  const LIGHT_SCENES = ["sunset", "dapple"];
+  // The chat's page can also be the theme's own glow, as it used to be.
+  const CHAT_PAPER = [["lined","Lined"],["dots","Dots"],["grid","Grid"],["plain","Plain"],["glow","Theme glow"]];
+  const optsFor = (scope, key) => scope === "chat" && key === "paper" ? CHAT_PAPER : LOOK_OPTS[key];
+  const LOOK_HOSTS = { desk:"lkDesk", paper:"lkPaper", font:"lkFont", size:"lkSize",
+    density:"lkDensity", corners:"lkCorners", d3:"lk3d", speed:"lkSpeed", notes:"lkNotes", scene:"lkScene" };
+  // [family as CSS names it, the Google Fonts query for it; null when already loaded]
+  const FONTS = {
+    grotesk:["Space Grotesk", null],
+    humanist:["Figtree", "Figtree:wght@400;500;600;700"],
+    serif:["Literata", "Literata:opsz,wght@7..72,400;7..72,500;7..72,600;7..72,700"],
+    rounded:["Nunito", "Nunito:wght@400;500;600;700"],
+    mono:["IBM Plex Mono", "IBM+Plex+Mono:wght@400;500;600;700"],
+    hand:["Kalam", "Kalam:wght@400;700"]
+  };
+
+  function cleanLook(v, def, scope){
+    const out = { ...def };
+    if(v && typeof v === "object"){
+      for(const k of Object.keys(def)){
+        if(typeof v[k] !== typeof def[k]) continue;
+        const o = optsFor(scope, k);
+        if(o && !o.some(x => x[0] === v[k])) continue;
+        out[k] = v[k];
+      }
+    }
+    return out;
+  }
+
+  function lookState(scope){
+    if(scope !== "chat") return cleanLook(load("cad_look", {}), LOOK_DEFAULT, "planner");
+    // Its own defaults until changed: never borrowed from the planner's.
+    return cleanLook(load("cad_look_chat", {}), CHAT_DEFAULT, "chat");
+  }
+
+  // Which look is on screen: the chat's while it is open, otherwise the planner's.
+  const activeScope = () => (notesCol && !el("app").classList.contains("hidden")) ? "chat" : "planner";
+  let lookScope = "planner";        // which one the panel is editing
+
+  function setLook(patch, scope){
+    scope = scope || lookScope;
+    const g = {}, own = {};
+    for(const [k, v] of Object.entries(patch)) (GLOBAL_KEYS.includes(k) ? g : own)[k] = v;
+    if(Object.keys(g).length) store("cad_look", { ...lookState("planner"), ...g });
+    if(Object.keys(own).length){
+      store(scope === "chat" ? "cad_look_chat" : "cad_look", { ...lookState(scope), ...own });
+    }
+    applyLook();
+    paintLook();
+  }
+
+  const darkQuery = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  const fontLinks = new Set();
+  const speedNow = () => ({ calm:1.4, normal:1, brisk:0.7 })[lookState("planner").speed] || 1;
+
+  function applyLook(){
+    const scope = activeScope();
+    const L = lookState(scope), G = lookState("planner"), h = document.documentElement, st = h.style;
+    const mood = (L.night || !darkQuery || darkQuery.matches) ? "night" : "day";
+    h.setAttribute("data-mood", mood);
+    if(scope === "chat"){
+      h.setAttribute("data-paper", L.paper === "glow" ? "plain" : L.paper);
+      h.setAttribute("data-chatbg", L.paper === "glow" ? "theme" : "page");
+      h.setAttribute("data-notes", L.notes);
+      h.setAttribute("data-scene", L.scene);
+      h.setAttribute("data-scenetone", LIGHT_SCENES.includes(L.scene) ? "light" : "dark");
+    }else{
+      h.setAttribute("data-scene", "desk");
+      h.setAttribute("data-paper", L.paper);
+    }
+    h.setAttribute("data-hand", L.hand ? "on" : "off");
+    h.setAttribute("data-3d", G.d3);
+    st.setProperty("--base", ({ s:"14px", m:"15px", l:"16.5px", xl:"18px" })[L.size]);
+    st.setProperty("--d", ({ compact:"0.78", cosy:"1", roomy:"1.25" })[L.density]);
+    st.setProperty("--r", ({ sharp:"5px", soft:"14px", round:"22px" })[L.corners]);
+    st.setProperty("--spd", String(speedNow()));
+    // The flat desk under everything (and the whole desk when 3D is off).
+    const DESK_FLAT = {
+      walnut:{ night:["#1a120c","#0a0706"], day:["#6b4529","#3f2715"] },
+      oak:   { night:["#33251a","#17100a"], day:["#c9a57a","#9c7a52"] },
+      slate: { night:["#1b1d21","#0b0c0e"], day:["#7d838c","#4f545b"] },
+      cork:  { night:["#3b2a1a","#1c130b"], day:["#c49a6c","#9a7048"] }
+    };
+    const dk = (DESK_FLAT[L.desk] || DESK_FLAT.walnut)[mood];
+    st.setProperty("--desk", dk[0]);
+    st.setProperty("--desk-2", dk[1]);
+    const f = FONTS[L.font] || FONTS.grotesk;
+    if(f[1] && !fontLinks.has(f[1])){
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://fonts.googleapis.com/css2?family=" + f[1] + "&display=swap";
+      document.head.appendChild(link);
+      fontLinks.add(f[1]);
+    }
+    st.setProperty("--ui", '"' + f[0] + '"');
+    applySkin();                 // the chat's colours follow its night or day
+    const accRgb = hexRgb(getComputedStyle(h).getPropertyValue("--c-accent").trim());
+    desk.configure({ desk:L.desk, d3:G.d3, scene: scope === "chat" ? L.scene : "desk",
+      accent: accRgb ? accRgb.map(v => v / 255) : null }, mood);
+    if(G.d3 !== "full") el("book").style.transform = "";
+  }
+
+  // ---- colour --------------------------------------------------------------
+  function hslHex(hue, s, l){
+    s /= 100; l /= 100;
+    const k = (n) => (n + hue / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return "#" + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+  }
+  function hueOf(hex){
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+    if(!m) return 190;
+    const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    if(!d) return 0;
+    let hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    hh *= 60;
+    return hh < 0 ? hh + 360 : hh;
+  }
+  function onAccentChanged(){
+    if(skin.accent === "look") applySkin();
+    if(!el("lookwrap").classList.contains("hidden") && document.activeElement !== el("lookHue")){
+      el("lookHue").value = String(Math.round(hueOf(load("cad_accent", ACCENTS[0]))));
+    }
+  }
+  let hueFrame = 0;
+  el("lookHue").addEventListener("input", () => {
+    if(hueFrame) return;
+    hueFrame = requestAnimationFrame(() => {
+      hueFrame = 0;
+      applyAccent(hslHex(Number(el("lookHue").value), 88, 62));
+    });
+  });
+
+  // ---- the chat's colours, in chat settings ----------------------------------
+  let cfgFrame = 0, cfgPending = null;
+  function cfgLive(fn){
+    cfgPending = fn;
+    if(cfgFrame) return;
+    cfgFrame = requestAnimationFrame(() => {
+      cfgFrame = 0;
+      const run = cfgPending; cfgPending = null;
+      if(run) run();
+      applySkin();
+      paintCfg();
+    });
+  }
+  el("cfgHue").addEventListener("input", () => cfgLive(() => { skin.accent = hslHex(Number(el("cfgHue").value), 88, 62); }));
+  el("cfgPick").addEventListener("input", () => cfgLive(() => { skin.accent = el("cfgPick").value.toLowerCase(); }));
+  el("cfgOwnHue").addEventListener("input", () => cfgLive(() => { skin.hue = Number(el("cfgOwnHue").value); }));
+  el("cfgMineCol").addEventListener("input", () => cfgLive(() => { skin.mineCol = el("cfgMineCol").value.toLowerCase(); }));
+  el("cfgTheirsCol").addEventListener("input", () => cfgLive(() => { skin.theirsCol = el("cfgTheirsCol").value.toLowerCase(); }));
+  el("cfgBubReset").addEventListener("click", () => { delete skin.mineCol; delete skin.theirsCol; applySkin(); paintCfg(); });
+
+  // ---- the panel -------------------------------------------------------------
+  function lookChips(key){
+    const host = el(LOOK_HOSTS[key]);
+    host.innerHTML = "";
+    const L = GLOBAL_KEYS.includes(key) ? lookState("planner") : lookState(lookScope);
+    for(const [v, label] of optsFor(lookScope, key)){
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (L[key] === v ? " on" : "");
+      b.textContent = label;
+      b.setAttribute("aria-pressed", L[key] === v ? "true" : "false");
+      if(key === "font") b.style.fontFamily = '"' + FONTS[v][0] + '", sans-serif';
+      b.addEventListener("click", () => setLook({ [key]: v }));
+      host.appendChild(b);
+    }
+  }
+
+  function paintLook(){
+    if(el("lookwrap").classList.contains("hidden")) return;
+    // The planner's panel never mentions a chat; the chat's never shows the planner's colour.
+    if(lookScope === "chat" && !notesCol) lookScope = "planner";
+    const chat = lookScope === "chat";
+    const L = lookState(lookScope);
+    el("lookTitle").textContent = chat ? "Chat look" : "Look";
+    el("lookSub").textContent = chat
+      ? "Colours and look of the chat only. The planner keeps its own. Kept on this device."
+      : "Kept on this device only. Changes show as you make them.";
+    el("lkGrpColour").classList.toggle("hidden", chat);
+    el("lkChatColours").classList.toggle("hidden", !chat);
+    el("look").classList.toggle("chat", chat);
+    el("lkChatGrp").classList.toggle("hidden", !chat);
+    el("lkShared").classList.toggle("hidden", !chat);
+    el("lkPaperLbl").textContent = chat ? "Page" : "Paper";
+    el("lkSizeLbl").textContent = chat ? "Header and button size" : "Text size";
+    el("lkNight").classList.toggle("on", L.night);
+    el("lkHand").classList.toggle("on", L.hand);
+    Object.keys(LOOK_HOSTS).forEach(k => { if((k !== "notes" && k !== "scene") || chat) lookChips(k); });
+    if(!chat){
+      el("lookHue").value = String(Math.round(hueOf(load("cad_accent", ACCENTS[0]))));
+      paintAccents();
+    }else{
+      paintCfg();               // accent, themes, bubbles: the chat's own colours
+    }
+  }
+
+  function openLook(scope){
+    lookScope = scope === "chat" && notesCol ? "chat" : "planner";
+    el("lookwrap").classList.remove("hidden");
+    el("look").scrollTop = 0;
+    paintLook();
+  }
+  function closeLook(){
+    el("lookwrap").classList.add("hidden");
+    resetArmed = false;
+    el("lkReset").textContent = "Reset the look";
+  }
+
+  el("lookBtn").addEventListener("click", () => openLook("planner"));
+  el("lookChatBtn").addEventListener("click", () => openLook("chat"));
+  el("lkDone").addEventListener("click", closeLook);
+  el("lookwrap").addEventListener("click", (e) => { if(e.target === el("lookwrap")) closeLook(); });
+  el("lkNight").addEventListener("click", () => setLook({ night: !lookState(lookScope).night }));
+  el("lkHand").addEventListener("click", () => setLook({ hand: !lookState(lookScope).hand }));
+
+  // Two taps, so a stray one cannot throw away a look you built up. Resets only
+  // the look being edited.
+  let resetArmed = false, resetTimer = null;
+  el("lkReset").addEventListener("click", () => {
+    if(!resetArmed){
+      resetArmed = true;
+      el("lkReset").textContent = "Tap again to reset";
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => { resetArmed = false; el("lkReset").textContent = "Reset the look"; }, 4000);
+      return;
+    }
+    resetArmed = false;
+    clearTimeout(resetTimer);
+    el("lkReset").textContent = "Reset the look";
+    if(lookScope === "chat"){
+      store("cad_look_chat", { ...CHAT_DEFAULT });
+    }else{
+      const G = lookState("planner");
+      store("cad_look", { d3:G.d3, speed:G.speed });
+      applyAccent(ACCENTS[0]);
+    }
+    applyLook();
+    paintLook();
+    toast("Look reset.");
+  });
+
+  // The old shared switch "Chat uses this colour too" is now an accent choice.
+  {
+    const old = load("cad_look", {}) || {};
+    if(old.chatHue && !skin.accent){ skin.accent = "look"; store("cad_skin", skin); }
+    if("chatHue" in old || "notes" in old || "chatbg" in old){
+      if(!load("cad_look_chat", null)){
+        store("cad_look_chat", cleanLook({ notes: old.notes, paper: old.chatbg === "theme" ? "glow" : "lined" }, CHAT_DEFAULT, "chat"));
+      }
+      delete old.chatHue; delete old.notes; delete old.chatbg;
+      store("cad_look", old);
+    }
+  }
+
+  // ===========================================================================
+  //  The desk: one full-screen WebGL quad. Wood, slate or cork, a lamp and dust
+  //  drifting in its light. Drawn small and scaled up; it is only a backdrop.
+  //  Laptop: about 30 frames a second while visible. Phone: a single still frame.
+  // ===========================================================================
+
+  const desk = (() => {
+    const cv = el("desk");
+    let gl = null, raf = 0, last = 0, cfg = null, failed = false;
+    let px = 0, py = 0, tx = 0, ty = 0, lastTilt = "";
+    const progs = {};                       // compiled on first use, one per scene
+    const MAT = {
+      walnut:[[.42,.26,.15],[.19,.10,.055],0], oak:[[.80,.62,.42],[.58,.41,.24],0],
+      slate:[[.33,.35,.38],[.15,.16,.18],1],   cork:[[.72,.53,.34],[.47,.32,.18],2]
+    };
+    const HEAD =
+      "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n" +
+      "uniform vec2 R;uniform float T;uniform vec2 P;uniform vec3 A;uniform vec3 B;uniform float N;uniform float K;uniform vec3 C;" +
+      "float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}" +
+      "float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);" +
+      "return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}" +
+      "float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p*=2.03;a*=.5;}return s;}" +
+      "float dot2(vec2 v){return dot(v,v);}" +
+      "float heart(vec2 p){p.x=abs(p.x);if(p.y+p.x>1.)return sqrt(dot2(p-vec2(.25,.75)))-sqrt(2.)/4.;" +
+      "return sqrt(min(dot2(p-vec2(0.,1.)),dot2(p-.5*max(p.x+p.y,0.))))*sign(p.x-p.y);}" +
+      "mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}\n";
+
+    // The planner's desk: wood, slate or cork, a lamp, dust in its light.
+    const SRC = { desk:
+      "void main(){" +
+      "vec2 q=(gl_FragCoord.xy-.5*R)/R.y;vec2 w=q+P*.015;float t;" +
+      "if(K<.5){float g=fb(vec2(w.x*1.2,w.y*22.));float r=sin(w.y*70.+g*9.+fb(w*2.)*6.)*.5+.5;" +
+      "t=.6*g+.4*r;float sy=fract(w.y*1.7+.3);t*=mix(.45,1.,smoothstep(0.,.02,sy)*smoothstep(1.,.98,sy));}" +
+      "else if(K<1.5){t=fb(w*5.)*.75+n(w*60.)*.25;}" +
+      "else{t=fb(w*9.)*.5+n(w*120.)*.5;}" +
+      "vec3 base=mix(B,A,t);" +
+      "vec2 lp=vec2(-.62,.42)+P*.03;float d=length(q-lp);float lamp=exp(-d*d*1.9);" +
+      "vec3 nc=base*(.16+1.25*lamp)*mix(vec3(.75,.8,.95),vec3(1.12,.92,.7),lamp);" +
+      "float win=smoothstep(.42,.5,fract((q.x*.9+q.y*.5)*2.2))*smoothstep(.9,-.6,q.x+q.y*.4);" +
+      "vec3 dc=base*(.86+.22*lamp+.14*win);" +
+      "vec3 col=mix(dc,nc,N);float du=0.;" +
+      "for(int i=0;i<3;i++){float fi=float(i);" +
+      "vec2 dp=q*(5.+fi*3.)+vec2(fi*13.1,-T*(.04+.02*fi))+P*(.02+.02*fi);" +
+      "vec2 id=floor(dp);vec2 f=fract(dp)-.5;vec2 o=vec2(h(id),h(id+3.1))-.5;" +
+      "du+=smoothstep(.07,0.,length(f-o*.7))*step(.8,h(id+7.7));}" +
+      "col+=du*lamp*vec3(1.,.88,.7)*(.45*N+.06);" +
+      "col*=1.-.5*dot(q,q);gl_FragColor=vec4(col,1.);}",
+
+    // The chat's romantic backdrops. C is the chat's accent.
+    bokeh:
+      "void main(){vec2 uv=gl_FragCoord.xy/R;vec2 q=(gl_FragCoord.xy-.5*R)/R.y;" +
+      "vec3 col=mix(vec3(.07,.02,.06),vec3(.20,.05,.14),uv.y);col+=vec3(.45,.10,.22)*exp(-dot2(q-vec2(0.,-.55))*2.5)*.6;" +
+      "for(int L=0;L<3;L++){float fl=float(L);float sc=3.+fl*2.5;float bl=.10-.03*fl;" +
+      "vec2 g=q*sc+vec2(fl*7.,-T*(.18+.1*fl))+P*(.05+.05*fl);vec2 id=floor(g);vec2 f=fract(g)-.5;" +
+      "float r=h(id+fl);if(r<.45)continue;vec2 o=vec2(h(id+3.),h(id+5.))-.5;vec2 d=f-o*.5;" +
+      "float s=.16+.14*h(id+9.);float sh;" +
+      "if(h(id+11.)>.55){sh=heart((d/s)*vec2(1.,-1.)*1.1+vec2(0.,.55))*s;}else{sh=length(d)-s*.8;}" +
+      "float a=smoothstep(bl,-bl*.3,sh)*(.25+.35*h(id+13.));" +
+      "vec3 c=mix(vec3(1.,.42,.62),vec3(1.,.72,.55),h(id+17.));c=mix(c,C,step(.8,h(id+19.))*.7);" +
+      "a*=.6+.4*sin(T*1.3+r*20.);col+=c*a;}" +
+      "col*=1.-.35*dot(q,q);gl_FragColor=vec4(col,1.);}",
+
+    sky:
+      "float seg(vec2 p,vec2 a,vec2 b,out float t){vec2 pa=p-a,ba=b-a;t=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*t);}" +
+      "void main(){vec2 uv=gl_FragCoord.xy/R;vec2 q=(gl_FragCoord.xy-.5*R)/R.y+P*.02;" +
+      "vec3 col=mix(vec3(.16,.07,.20),vec3(.02,.03,.09),pow(uv.y,.8));col+=vec3(.35,.12,.30)*exp(-uv.y*5.)*.5;" +
+      "col+=vec3(.08,.05,.18)*fb(q*2.+vec2(T*.01,0.))*.6;" +
+      "for(int L=0;L<2;L++){float fl=float(L);vec2 g=q*(40.+fl*30.);vec2 id=floor(g);vec2 f=fract(g)-.5;float r=h(id+fl*3.);" +
+      "if(r>.92){float tw=.5+.5*sin(T*(1.+r*3.)+r*40.);col+=vec3(.9,.9,1.)*smoothstep(.12,0.,length(f-(vec2(h(id+1.),h(id+2.))-.5)*.6))*tw*(1.2-fl*.5);}}" +
+      "vec2 m=(gl_FragCoord.xy-.5*R)/min(R.x,R.y)+P*.02;vec2 A2=vec2(-.3,.34),B2=vec2(.32,.18);float t;float d=seg(m,A2,B2,t);" +
+      "vec3 tc=mix(vec3(1.,.42,.68),C,.25);float pulse=.5+.5*sin(t*14.-T*3.);" +
+      "col+=tc*exp(-d*d*12000.)*(.45+.5*pulse);col+=tc*exp(-d*d*900.)*.12;" +
+      "for(int k=0;k<2;k++){vec2 c=k==0?A2:B2;float dd=length(m-c);col+=vec3(1.,.85,.95)*(exp(-dd*dd*6000.)*2.+exp(-dd*dd*300.)*.25);" +
+      "vec2 e=abs(m-c);col+=vec3(1.,.8,.9)*(exp(-e.x*e.x*40000.)*exp(-e.y*25.)+exp(-e.y*e.y*40000.)*exp(-e.x*25.))*.5;}" +
+      "float st=mod(T,7.);if(st<1.2){vec2 s0=vec2(.5,.45)-vec2(st*.8,st*.35);vec2 dir=normalize(vec2(.8,.35));vec2 rel=q-s0;" +
+      "float al=dot(rel,dir);float ac=length(rel-dir*al);" +
+      "col+=vec3(1.,.9,.95)*exp(-ac*ac*20000.)*smoothstep(.25,0.,al)*step(0.,al)*(1.-st/1.2);}" +
+      "gl_FragColor=vec4(col,1.);}",
+
+    sunset:
+      "void main(){vec2 uv=gl_FragCoord.xy/R;vec2 q=(gl_FragCoord.xy-.5*R)/R.y+P*.02;" +
+      "vec3 top=vec3(.70,.62,.90),mid=vec3(1.,.74,.70),bot=vec3(1.,.58,.66);" +
+      "vec3 col=mix(bot,mid,smoothstep(0.,.45,uv.y));col=mix(col,top,smoothstep(.45,1.,uv.y));" +
+      "col+=vec3(1.,.85,.6)*exp(-dot2(q-vec2(.1,-.15))*6.)*.45;" +
+      "float c1=fb(q*vec2(1.6,3.)+vec2(T*.03,0.));float c2=fb(q*vec2(2.5,5.)+vec2(T*.05,3.));" +
+      "col=mix(col,vec3(1.,.93,.95),smoothstep(.55,.85,c1)*.55);col=mix(col,vec3(1.,.97,.98),smoothstep(.6,.9,c2)*.35);" +
+      "vec2 g=q*4.+vec2(0.,-T*.15);vec2 id=floor(g);vec2 f=fract(g)-.5;if(h(id)>.8){vec2 o=(vec2(h(id+2.),h(id+4.))-.5)*.5;float s=.09;" +
+      "float hh=heart(((f-o)/s)*vec2(1.,-1.)+vec2(0.,.55))*s;col=mix(col,vec3(1.),smoothstep(.01,-.01,hh)*.55);}" +
+      "gl_FragColor=vec4(col,1.);}",
+
+    petals:
+      "void main(){vec2 uv=gl_FragCoord.xy/R;vec2 q=(gl_FragCoord.xy-.5*R)/R.y;" +
+      "vec3 col=mix(vec3(.16,.02,.06),vec3(.38,.05,.14),uv.y*.7+fb(q*3.)*.3);col+=vec3(.5,.08,.2)*exp(-dot2(q-vec2(-.2,.4))*3.)*.35;" +
+      "for(int L=0;L<3;L++){float fl=float(L);float sc=2.+fl*2.;vec2 g=q*sc+vec2(sin(T*.3+fl)*.4,T*(.25+.12*fl))+P*(.05*fl);" +
+      "vec2 id=floor(g);vec2 f=fract(g)-.5;if(h(id+fl)<.5)continue;vec2 o=(vec2(h(id+1.),h(id+2.))-.5)*.4;" +
+      "float a=T*(.6+h(id+3.))+h(id+4.)*6.28;vec2 d=rot(a)*(f-o);float fp=.35+.65*abs(sin(T*1.2+h(id+5.)*6.));d.x/=fp;" +
+      "float e=length(d*vec2(1.,1.7))-.22+.06*d.y;float bl=.05-.015*fl;" +
+      "float m=smoothstep(bl,-bl*.2,e);vec3 pc=mix(vec3(.85,.08,.22),vec3(1.,.45,.55),clamp(.5-d.y*2.,0.,1.))*(.55+.45*fp);" +
+      "col=mix(col,pc,m*(.55+.15*fl));}" +
+      "col*=1.-.4*dot(q,q);gl_FragColor=vec4(col,1.);}",
+
+    fairy:
+      "void main(){vec2 uv=gl_FragCoord.xy/R;vec2 q=(gl_FragCoord.xy-.5*R)/R.y+P*.02;" +
+      "vec3 col=mix(vec3(.06,.03,.04),vec3(.12,.06,.06),uv.y);" +
+      "for(int i=0;i<14;i++){float fi=float(i);vec2 c=vec2(h(vec2(fi,1.))-.5,h(vec2(fi,2.))-.5)*vec2(1.2,1.6);float r=.06+.08*h(vec2(fi,3.));" +
+      "col+=vec3(1.,.6,.35)*smoothstep(r,r*.5,length(q-c))*.12*(.6+.4*sin(T*.7+fi));}" +
+      "for(int s=0;s<3;s++){float fs=float(s);float y0=.42-fs*.22;float sag=.12+.04*fs;" +
+      "for(int k=0;k<11;k++){float x=-.55+float(k)*.11+fs*.03;float y=y0-sag*(1.-pow(x*1.8,2.))+sin(T*.6+fs)*.004;" +
+      "float d=length(q-vec2(x,y));float tw=.55+.45*sin(T*(1.5+h(vec2(fs,float(k)))*2.)+float(k));" +
+      "vec3 bc=mix(vec3(1.,.72,.38),mix(vec3(1.,.5,.6),C,.5),step(.7,h(vec2(float(k),fs+9.))));" +
+      "col+=bc*(exp(-d*d*9000.)*1.6+exp(-d*d*500.)*.35)*tw;}" +
+      "float ys=y0-sag*(1.-pow(q.x*1.8,2.));col+=vec3(.25,.18,.12)*exp(-pow((q.y-ys)*400.,2.))*step(abs(q.x),.6);}" +
+      "col*=1.-.45*dot(q,q);gl_FragColor=vec4(col,1.);}",
+
+    rain:
+      "vec3 city(vec2 q){vec3 c=mix(vec3(.03,.04,.08),vec3(.10,.06,.10),q.y+.5);" +
+      "for(int i=0;i<16;i++){float fi=float(i);vec2 p=vec2(h(vec2(fi,1.))-.5,h(vec2(fi,2.))*.9-.6)*vec2(1.3,1.);float r=.05+.07*h(vec2(fi,3.));" +
+      "vec3 lc=mix(vec3(1.,.62,.3),vec3(1.,.35,.5),step(.6,h(vec2(fi,4.))));lc=mix(lc,vec3(.4,.7,1.),step(.85,h(vec2(fi,5.))));" +
+      "c+=lc*smoothstep(r,r*.3,length(q-p))*.6*(.75+.25*sin(T*.5+fi));}return c;}" +
+      "void main(){vec2 q=(gl_FragCoord.xy-.5*R)/R.y+P*.02;vec2 off=vec2(0.);float rim=0.;" +
+      "vec2 g=q*14.;vec2 id=floor(g);vec2 f=fract(g)-.5;vec2 o=(vec2(h(id),h(id+1.))-.5)*.6;float s=.07+.09*h(id+2.);" +
+      "float d=length(f-o);if(h(id+3.)>.55&&d<s){off+=(f-o)*-.05/s;rim+=smoothstep(s,s*.7,d)*smoothstep(s*.4,s*.8,d);}" +
+      "vec2 g2=q*vec2(5.,1.5);float cx=floor(g2.x);float sp=.12+.1*h(vec2(cx,7.));float y=fract(-T*sp+h(vec2(cx,9.)));" +
+      "vec2 f2=vec2(fract(g2.x)-.5+sin(q.y*12.+cx)*.05,fract(g2.y)-y);vec2 e=f2*vec2(1.,1.6);float dd=length(e);" +
+      "if(dd<.12){off+=e*-.3;rim+=smoothstep(.12,.09,dd)*smoothstep(.05,.1,dd);}" +
+      "vec3 col=city(q+off*1.4);col+=vec3(.85,.9,1.)*rim*.12;col*=1.-.4*dot(q,q);gl_FragColor=vec4(col,1.);}",
+
+    golden:
+      "void main(){vec2 q=(gl_FragCoord.xy-.5*R)/R.y+P*.02;float hz=-.12;vec3 col;" +
+      "if(q.y>hz){float t=(q.y-hz)/.7;col=mix(vec3(1.,.62,.38),vec3(.55,.32,.55),clamp(t,0.,1.));col=mix(col,vec3(.22,.16,.38),smoothstep(.6,1.2,t));" +
+      "float sun=length(q-vec2(.05,hz+.08));col+=vec3(1.,.8,.5)*smoothstep(.09,.07,sun)*.9+vec3(1.,.6,.35)*exp(-sun*sun*18.)*.5;" +
+      "float cl=fb(q*vec2(1.5,6.)+vec2(T*.02,0.));col=mix(col,vec3(1.,.7,.6),smoothstep(.6,.85,cl)*.35*smoothstep(hz,hz+.4,q.y));}" +
+      "else{float dp=hz-q.y;col=mix(vec3(.45,.25,.32),vec3(.10,.08,.16),clamp(dp*2.2,0.,1.));" +
+      "float w=n(vec2(q.x*30.,dp*60.-T*1.5)+n(vec2(q.x*8.,T*.3))*3.);float cc=exp(-pow((q.x-.05)/(.06+dp*.5),2.));" +
+      "col+=vec3(1.,.75,.45)*smoothstep(.55,.9,w)*cc*1.2;col+=vec3(1.,.6,.4)*cc*.15*(1.-dp*1.5);}" +
+      "col*=1.-.3*dot(q,q);gl_FragColor=vec4(col,1.);}",
+
+    dapple:
+      "void main(){vec2 uv=gl_FragCoord.xy/R;vec2 q=(gl_FragCoord.xy-.5*R)/R.y+P*.015;" +
+      "vec3 wall=mix(vec3(.93,.86,.78),vec3(.98,.93,.86),uv.y)+(n(q*80.)-.5)*.02;" +
+      "float beam=smoothstep(.55,0.,abs(q.x*.8+q.y*.6-.05));vec3 col=wall*(.82+.25*beam);" +
+      "vec2 lp=q*2.2+vec2(sin(T*.35)*.04,cos(T*.27)*.03);float lf=fb(lp*1.8+vec2(sin(T*.2)*.15,0.));" +
+      "col*=mix(1.,.80,smoothstep(.48,.62,lf)*beam);" +
+      "col=mix(col,col*vec3(1.,.95,.9),.3);gl_FragColor=vec4(col,1.);}"
+    };
+
+    function init(){
+      try{
+        gl = cv.getContext("webgl", { alpha:false, antialias:false, depth:false, stencil:false,
+          powerPreference:"low-power", preserveDrawingBuffer:false });
+      }catch(e){ gl = null; }
+      if(!gl) return false;
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); stop(); gl = null; failed = true; cv.style.display = "none";
+        document.documentElement.setAttribute("data-gl", "off"); });
+      return !!program("desk");
+    }
+
+    // A scene that will not compile falls back to the desk, never to nothing.
+    function program(name){
+      if(progs[name] !== undefined) return progs[name];
+      const mk = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){ console.error("[desk " + name + "]", gl.getShaderInfoLog(s)); return null; }
+        return s;
+      };
+      const vs = mk(gl.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}");
+      const fs = SRC[name] ? mk(gl.FRAGMENT_SHADER, HEAD + SRC[name]) : null;
+      if(!vs || !fs){ progs[name] = null; return null; }
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs); gl.attachShader(prog, fs);
+      gl.bindAttribLocation(prog, 0, "p");
+      gl.linkProgram(prog);
+      if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){ progs[name] = null; return null; }
+      const u = {};
+      ["R","T","P","A","B","N","K","C"].forEach(k => { u[k] = gl.getUniformLocation(prog, k); });
+      return (progs[name] = { prog, u });
+    }
+
+    const sceneName = () => (cfg && cfg.scene && cfg.scene !== "desk" && SRC[cfg.scene]) ? cfg.scene : "desk";
+
+    function size(){
+      const s = sceneName() !== "desk" ? 0.6 : (innerWidth < 880 ? 0.45 : 0.55);
+      const w = Math.max(2, Math.round(innerWidth * s)), hh = Math.max(2, Math.round(innerHeight * s));
+      if(cv.width !== w || cv.height !== hh){ cv.width = w; cv.height = hh; }
+      if(gl) gl.viewport(0, 0, w, hh);
+    }
+
+    function draw(t){
+      if(!gl || !cfg) return;
+      const p = program(sceneName()) || program("desk");
+      if(!p) return;
+      gl.useProgram(p.prog);
+      const u = p.u, m = MAT[cfg.desk] || MAT.walnut, c = cfg.accent || [1, .45, .7];
+      gl.uniform2f(u.R, cv.width, cv.height);
+      gl.uniform1f(u.T, (t / 1000) % 1000);
+      gl.uniform2f(u.P, px, py);
+      if(u.A) gl.uniform3fv(u.A, m[0]);
+      if(u.B) gl.uniform3fv(u.B, m[1]);
+      if(u.N) gl.uniform1f(u.N, cfg.mood === "night" ? 1 : 0);
+      if(u.K) gl.uniform1f(u.K, m[2]);
+      if(u.C) gl.uniform3f(u.C, c[0], c[1], c[2]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    // The open book leans a degree or two toward the pointer. Laptop only.
+    function tilt(){
+      const book = el("book");
+      const on = cfg && cfg.d3 === "full" && !isCalm() && innerWidth >= 880 &&
+                 !el("home").classList.contains("hidden");
+      // Flat when the lean rounds to nothing, so the text is never left on a 3D layer for no reason.
+      const ry = +(px * 1.6).toFixed(2), rx = +(-py * 1.1).toFixed(2);
+      const want = on && (Math.abs(ry) >= 0.05 || Math.abs(rx) >= 0.05)
+        ? "rotateY(" + ry + "deg) rotateX(" + rx + "deg)" : "";
+      if(want !== lastTilt){ book.style.transform = want; lastTilt = want; }
+    }
+
+    // The desk moves on a laptop only; a chat scene moves everywhere, because on a
+    // phone it is the whole screen behind the notes.
+    const animates = () => cfg && cfg.d3 === "full" && !isCalm() && gl &&
+      document.visibilityState === "visible" && (innerWidth >= 880 || sceneName() !== "desk");
+
+    function loop(t){
+      raf = 0;
+      if(!animates()) return;
+      raf = requestAnimationFrame(loop);
+      if(t - last < (innerWidth < 880 ? 40 : 33)) return;
+      last = t;
+      px += (tx - px) * 0.08; py += (ty - py) * 0.08;
+      draw(t); tilt();
+    }
+    function kick(){ if(!raf && animates()) raf = requestAnimationFrame(loop); }
+    function stop(){ if(raf) cancelAnimationFrame(raf); raf = 0; }
+
+    function configure(L, mood){
+      cfg = { desk:L.desk, d3:L.d3, mood, scene:L.scene || "desk", accent:L.accent };
+      if(L.d3 === "off" || failed){ stop(); return; }
+      if(!gl && !init()){ failed = true; cv.style.display = "none"; document.documentElement.setAttribute("data-gl", "off"); return; }
+      cv.style.display = "";
+      size(); draw(performance.now()); tilt(); kick();
+    }
+
+    window.addEventListener("pointermove", (e) => {
+      if(e.pointerType !== "mouse") return;
+      tx = (e.clientX / innerWidth) * 2 - 1;
+      ty = (e.clientY / innerHeight) * 2 - 1;
+      kick();
+    }, { passive:true });
+    let resizeT = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeT);
+      resizeT = setTimeout(() => { if(gl && cfg){ size(); draw(performance.now()); tilt(); kick(); } }, 120);
+    });
+    document.addEventListener("visibilitychange", () => {
+      if(document.visibilityState === "visible") kick(); else stop();
+    });
+    // A new chat accent recolours the scene without rebuilding anything.
+    const setAccent = (rgb) => { if(cfg){ cfg.accent = rgb; if(gl && !raf) draw(performance.now()); } };
+    return { configure, kick, setAccent, redraw:() => { if(gl && cfg){ draw(performance.now()); tilt(); } } };
+  })();
+
+  // ===========================================================================
+  //  Turning pages, and the notebook flipping over to its back pages
+  // ===========================================================================
+
+  const motionOK = () => lookState().d3 === "full" && !isCalm();
+  let lastSec = "day";
+
+  function turnPage(){
+    if(!motionOK() || el("home").classList.contains("hidden")) return;
+    const book = el("book"), main = el("mainLeaf");
+    const wide = innerWidth >= 880;
+    const pg = document.createElement("div");
+    pg.className = "turn paper";
+    let frames;
+    if(wide){
+      pg.style.left = main.offsetLeft + "px";
+      pg.style.top = main.offsetTop + "px";
+      pg.style.width = main.offsetWidth + "px";
+      pg.style.height = main.offsetHeight + "px";
+      pg.style.transformOrigin = "0 50%";
+      frames = [{ transform:"perspective(2200px) rotateY(0deg)" },
+                { transform:"perspective(2200px) rotateY(-178deg)" }];
+    }else{
+      // A top-bound pad: the sheet lifts up over the wire.
+      const br = book.getBoundingClientRect(), mr = main.getBoundingClientRect();
+      const top = Math.max(mr.top, 0), bottom = Math.min(mr.bottom, innerHeight);
+      if(bottom - top < 40) return;
+      pg.style.left = "0px";
+      pg.style.width = br.width + "px";
+      pg.style.top = (top - br.top) + "px";
+      pg.style.height = (bottom - top) + "px";
+      pg.style.borderRadius = "var(--r)";
+      pg.style.transformOrigin = "50% 0";
+      frames = [{ transform:"perspective(1600px) rotateX(0deg)", opacity:1 },
+                { transform:"perspective(1600px) rotateX(96deg)", opacity:0 }];
+    }
+    book.appendChild(pg);
+    const a = pg.animate(frames, { duration:(wide ? 620 : 440) * speedNow(),
+      easing:"cubic-bezier(.77,0,.175,1)", fill:"forwards" });
+    const done = () => { if(pg.isConnected) pg.remove(); };
+    a.onfinish = done; a.oncancel = done;
+    setTimeout(done, 2500);
+  }
+
+  document.querySelectorAll(".nav").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if(btn.dataset.sec === lastSec) return;
+      lastSec = btn.dataset.sec;
+      el("mainLeaf").scrollTop = 0;
+      turnPage();
+    });
+  });
+
+  let appWasOpen = false;
+  new MutationObserver(() => {
+    const open = !el("app").classList.contains("hidden");
+    if(open === appWasOpen) return;
+    appWasOpen = open;
+    const spd = speedNow();
+    applyLook();                  // the chat and the planner each wear their own look
+    if(open){
+      closeLook();
+      if(motionOK()){
+        el("app").animate([
+          { transform:"perspective(1500px) rotateY(-26deg) translateX(-5%)", opacity:0, transformOrigin:"0 50%" },
+          { transform:"none", opacity:1, transformOrigin:"0 50%" }
+        ], { duration:460 * spd, easing:"cubic-bezier(.23,1,.32,1)" });
+      }
+    }else{
+      // Closing the notes takes everything of theirs off the screen with it.
+      closeLook();
+      closeStickers();
+      stkEditing = false;
+      if(motionOK()){
+        el("book").animate([
+          { transform:"translateY(16px) rotateX(7deg)", opacity:0 },
+          { transform:"none", opacity:1 }
+        ], { duration:380 * spd, easing:"cubic-bezier(.23,1,.32,1)" });
+      }
+    }
+    desk.kick();
+  }).observe(el("app"), { attributes:true, attributeFilter:["class"] });
+
+  document.addEventListener("keydown", (e) => {
+    if(e.key !== "Escape") return;
+    if(!el("lookwrap").classList.contains("hidden")){ closeLook(); return; }
+    if(!el("stickers").classList.contains("hidden")) closeStickers();
+  });
+
+  if(darkQuery && darkQuery.addEventListener){
+    darkQuery.addEventListener("change", () => { if(!lookState(activeScope()).night) applyLook(); });
+  }
+  if(calmQuery && calmQuery.addEventListener){
+    calmQuery.addEventListener("change", () => applyLook());
+  }
+
+  lookReady = true;
+  applyLook();
 </script>
 </body>
 </html>
