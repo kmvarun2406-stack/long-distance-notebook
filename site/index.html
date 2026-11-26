@@ -680,6 +680,12 @@
   html:is([data-3d="off"],[data-gl="off"])[data-scene="fairy"] #app{background:radial-gradient(50% 30% at 50% 20%, rgba(255,170,90,.18), transparent 70%), linear-gradient(180deg,#1e0f0f,#0e0608);}
   html:is([data-3d="off"],[data-gl="off"])[data-scene="rain"] #app{background:radial-gradient(30% 20% at 30% 70%, rgba(255,150,80,.2), transparent 70%), linear-gradient(180deg,#0e0a14,#05060c);}
   html:is([data-3d="off"],[data-gl="off"])[data-scene="golden"] #app{background:linear-gradient(180deg,#3a2550,#ff9e62 55%,#3b2230 56%,#140c18);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="hearts"] #app{background:radial-gradient(45% 35% at 50% 45%, rgba(255,90,150,.28), transparent 70%), linear-gradient(180deg,#1c0414,#070108);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="worlds"] #app{background:radial-gradient(18% 14% at 25% 48%, rgba(110,190,255,.35), transparent 70%), radial-gradient(18% 14% at 75% 48%, rgba(255,120,180,.35), transparent 70%), linear-gradient(180deg,#0a0819,#020208);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="galaxy"] #app{background:radial-gradient(40% 25% at 50% 50%, rgba(255,190,230,.3), rgba(130,120,255,.12) 50%, transparent 75%), linear-gradient(180deg,#0d0514,#020005);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="lanterns"] #app{background:radial-gradient(60% 30% at 50% 90%, rgba(255,140,60,.3), transparent 70%), linear-gradient(180deg,#070819,#140a1a);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="fireflies"] #app{background:radial-gradient(50% 30% at 50% 70%, rgba(170,255,110,.12), transparent 70%), linear-gradient(180deg,#04100b,#010403);}
+  html:is([data-3d="off"],[data-gl="off"])[data-scene="sea"] #app{background:radial-gradient(70% 30% at 50% 80%, rgba(60,240,210,.18), transparent 70%), linear-gradient(180deg,#080516,#010a0e);}
   html:is([data-3d="off"],[data-gl="off"])[data-scene="dapple"] #app{background:linear-gradient(160deg,#fbf2e6,#e9d6c0);}
   html[data-chatbg="theme"] #app{
     background:radial-gradient(120% 55% at 50% 0%, var(--c-haze), transparent 72%), var(--c-bg);
@@ -6227,7 +6233,8 @@
     d3:[["full","Full"],["light","Light"],["off","Off"]],
     speed:[["calm","Calm"],["normal","Normal"],["brisk","Brisk"]],
     notes:[["bubbles","Bubbles"],["slips","Paper slips"],["ink","Ink"]],
-    scene:[["desk","Notebook"],["sky","Same sky"],["bokeh","Heart bokeh"],["sunset","Pink sunset"],["petals","Rose petals"],
+    scene:[["desk","Notebook"],["hearts","Heart swarm"],["worlds","Two worlds"],["galaxy","Love galaxy"],
+           ["lanterns","Lanterns"],["fireflies","Fireflies"],["sea","Glow sea"],["sky","Same sky"],["bokeh","Heart bokeh"],["sunset","Pink sunset"],["petals","Rose petals"],
            ["fairy","Fairy lights"],["rain","Rainy window"],["golden","Golden hour"],["dapple","Sunlit wall"]]
   };
   // Scenes bright enough that words written straight on them need dark ink.
@@ -6635,13 +6642,15 @@
       "col=mix(col,col*vec3(1.,.95,.9),.3);gl_FragColor=vec4(col,1.);}"
     };
 
+    let quadBuf = null;
     function init(){
       try{
         gl = cv.getContext("webgl", { alpha:false, antialias:false, depth:false, stencil:false,
           powerPreference:"low-power", preserveDrawingBuffer:false });
       }catch(e){ gl = null; }
       if(!gl) return false;
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      quadBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -6650,42 +6659,264 @@
       return !!program("desk");
     }
 
+    const mkShader = (type, src, name) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){ console.error("[desk " + name + "]", gl.getShaderInfoLog(s)); return null; }
+      return s;
+    };
+    function link(name, vsSrc, fsSrc, attribs, uniforms){
+      const vs = mkShader(gl.VERTEX_SHADER, vsSrc, name), fs = mkShader(gl.FRAGMENT_SHADER, fsSrc, name);
+      if(!vs || !fs) return null;
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs); gl.attachShader(prog, fs);
+      attribs.forEach((a, i) => gl.bindAttribLocation(prog, i, a));
+      gl.linkProgram(prog);
+      if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){ console.error("[desk " + name + "] link", gl.getProgramInfoLog(prog)); return null; }
+      const u = {};
+      uniforms.forEach(k => { u[k] = gl.getUniformLocation(prog, k); });
+      return { prog, u };
+    }
+
     // A scene that will not compile falls back to the desk, never to nothing.
     function program(name){
       if(progs[name] !== undefined) return progs[name];
-      const mk = (type, src) => {
-        const s = gl.createShader(type);
-        gl.shaderSource(s, src); gl.compileShader(s);
-        if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){ console.error("[desk " + name + "]", gl.getShaderInfoLog(s)); return null; }
-        return s;
-      };
-      const vs = mk(gl.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}");
-      const fs = SRC[name] ? mk(gl.FRAGMENT_SHADER, HEAD + SRC[name]) : null;
-      if(!vs || !fs){ progs[name] = null; return null; }
-      const prog = gl.createProgram();
-      gl.attachShader(prog, vs); gl.attachShader(prog, fs);
-      gl.bindAttribLocation(prog, 0, "p");
-      gl.linkProgram(prog);
-      if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){ progs[name] = null; return null; }
-      const u = {};
-      ["R","T","P","A","B","N","K","C"].forEach(k => { u[k] = gl.getUniformLocation(prog, k); });
-      return (progs[name] = { prog, u });
+      let p = null;
+      if(SRC[name]){
+        p = link(name, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}", HEAD + SRC[name], ["p"],
+          ["R","T","P","A","B","N","K","C"]);
+      }else if(name === "pbg"){
+        p = link(name, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}", PBG_FS, ["p"], ["R","G0","G1","GL","GP"]);
+      }else if(name === "pts"){
+        p = link(name, PTS_VS, PTS_FS, ["A","B","M"], ["T","K","PU","RO","AS","PX","MODE","C0","C1","C2"]);
+      }
+      return (progs[name] = p);
     }
 
-    const sceneName = () => (cfg && cfg.scene && cfg.scene !== "desk" && SRC[cfg.scene]) ? cfg.scene : "desk";
+    // =========================================================================
+    //  Particle scenes: thousands of points that form real 3D shapes, turn in
+    //  space, drift with depth and flow from one shape into the next. Written
+    //  for this page: one vertex shader places every point, additive blending
+    //  makes them glow, and a soft gradient sits behind.
+    // =========================================================================
+    const PBG_FS =
+      "precision mediump float;uniform vec2 R;uniform vec3 G0;uniform vec3 G1;uniform vec3 GL;uniform vec2 GP;" +
+      "void main(){vec2 uv=gl_FragCoord.xy/R;vec2 q=(gl_FragCoord.xy-.5*R)/R.y;" +
+      "vec3 c=mix(G1,G0,uv.y)+GL*exp(-dot(q-GP,q-GP)*3.);c*=1.-.35*dot(q,q);gl_FragColor=vec4(c,1.);}";
+    const PTS_VS =
+      "attribute vec3 A;attribute vec3 B;attribute vec4 M;" +
+      "uniform float T;uniform float K;uniform float PU;uniform vec2 RO;uniform float AS;uniform float PX;uniform float MODE;" +
+      "uniform vec3 C0;uniform vec3 C1;uniform vec3 C2;varying vec3 vC;varying float vA;" +
+      "vec3 rY(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);}" +
+      "vec3 rX(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}" +
+      "void main(){float sd=M.x;float g=M.w;" +
+      "float k=smoothstep(0.,1.,clamp(K*1.6-sd*.6,0.,1.));vec3 p=mix(A,B,k);float tw=1.;" +
+      // 1: two worlds — the stream points travel from one planet to the other along an arc
+      "if(MODE>.5&&MODE<1.5&&g>1.5){float u=fract(sd*7.31+T*.07);p=mix(vec3(-.78,0.,0.),vec3(.78,0.,0.),u);" +
+      "p.y+=sin(u*3.1416)*.34+A.y*.05;p.z+=A.z*.05;}" +
+      // 2: lanterns rise and wrap; the stars behind them stay put
+      "if(MODE>1.5&&MODE<2.5&&g<.5){p.y=mod(A.y+1.6+T*(.035+.05*fract(sd*13.)),3.2)-1.6;p.x+=sin(T*.3+sd*20.)*.05;}" +
+      // 3: fireflies wander and blink
+      "if(MODE>2.5&&MODE<3.5){p+=vec3(sin(T*.4+sd*31.),cos(T*.35+sd*17.),sin(T*.3+sd*11.))*.14;tw=.15+.85*pow(max(0.,sin(T*1.2+sd*50.)),2.);}" +
+      // 4: a sea of points rolling in waves
+      "if(MODE>3.5&&MODE<4.5){p.y=A.y+.08*sin(A.x*3.+T*.9)+.06*sin(A.z*4.+T*1.1)+.035*sin((A.x+A.z)*7.-T*1.7);}" +
+      // 5: the galaxy turns, faster near the core
+      "if(MODE>4.5){float r=length(A.xz);float an=T*.07*(1.3-r*.5);p=vec3(cos(an)*A.x-sin(an)*A.z,A.y,sin(an)*A.x+cos(an)*A.z);}" +
+      "p+=.012*vec3(sin(T*.9+sd*40.),cos(T*.8+sd*29.),sin(T*.7+sd*17.));" +
+      "p*=1.+PU*.07*(1.-sd*.5);" +
+      "p=rX(rY(p,RO.x),RO.y);" +
+      "float z=p.z+3.;vec2 s=p.xy/z*2.5*min(1.,AS*1.15);s.x/=AS;" +
+      "gl_Position=vec4(s,0.,1.);gl_PointSize=max(1.,M.y*PX/z);" +
+      "vA=clamp((5.6-z)/3.2,0.,1.)*tw*(1.+PU*.5);" +
+      "vC=mix(mix(C0,C1,M.z),C2,step(.94,fract(sd*91.)));}";
+    const PTS_FS =
+      "precision mediump float;varying vec3 vC;varying float vA;" +
+      "void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d);a=a*a*.55+smoothstep(.2,0.,d)*.85;gl_FragColor=vec4(vC*a*vA,1.);}";
+
+    const rnd = Math.random, TAU = Math.PI * 2;
+    // Shapes, each a list of N points in roughly a unit box.
+    const SHAPES = {
+      // The heart is filled evenly from its true outline, (x²+y²−1)³ = x²y³, with
+      // extra points close to the edge so the outline reads; no seam down the middle.
+      heart(N){ const a = new Float32Array(N * 3), rim = Math.round(N * 0.42); let i = 0;
+        while(i < N){
+          const x = (rnd() * 2 - 1) * 1.2, y = rnd() * 2.45 - 1.1;
+          const f = Math.pow(x * x + y * y - 1, 3) - x * x * y * y * y;
+          if(f > 0 || (i < rim && f < -0.03)) continue;
+          a[i*3] = x * 0.8; a[i*3+1] = y * 0.8 - 0.1;
+          a[i*3+2] = (rnd() * 2 - 1) * 0.3 * Math.sqrt(Math.min(1, -f * 5)) + (rnd() - 0.5) * 0.03;
+          i++;
+        } return a; },
+      infinity(N){ const a = new Float32Array(N * 3);
+        for(let i = 0; i < N; i++){
+          const t = rnd() * TAU, d = 1 + Math.sin(t) ** 2, r = 0.07 * Math.sqrt(rnd()), w = rnd() * TAU;
+          a[i*3] = 1.05 * Math.cos(t) / d + r * Math.cos(w); a[i*3+1] = 1.05 * Math.sin(t) * Math.cos(t) / d + r * Math.sin(w);
+          a[i*3+2] = r * Math.sin(w * 1.7) + Math.sin(2 * t) * 0.12;
+        } return a; },
+      rings(N){ const a = new Float32Array(N * 3);
+        for(let i = 0; i < N; i++){
+          const t = rnd() * TAU, r = 0.06 * Math.sqrt(rnd()), w = rnd() * TAU, R = 0.48, first = i % 2 === 0;
+          const cx = first ? -0.28 : 0.28;
+          const x = cx + (R + r * Math.cos(w)) * Math.cos(t), y = (R + r * Math.cos(w)) * Math.sin(t), z = r * Math.sin(w);
+          if(first){ a[i*3] = x; a[i*3+1] = y; a[i*3+2] = z; }
+          else{ a[i*3] = x; a[i*3+1] = z; a[i*3+2] = y; }            // the second ring stands at right angles, through the first
+        } return a; },
+      moon(N){ const a = new Float32Array(N * 3); let i = 0;
+        while(i < N){
+          const x = (rnd() * 2 - 1) * 0.75, y = (rnd() * 2 - 1) * 0.75;
+          const inMoon = x * x + y * y < 0.75 * 0.75, bite = (x - 0.3) ** 2 + (y - 0.12) ** 2 < 0.62 * 0.62;
+          const star = i > N * 0.88;
+          if(star){
+            const t = rnd() * TAU, rr = 0.11 * (0.55 + 0.45 * Math.cos(5 * t)) * Math.sqrt(rnd());
+            a[i*3] = 0.55 + rr * Math.cos(t); a[i*3+1] = 0.42 + rr * Math.sin(t); a[i*3+2] = (rnd() - 0.5) * 0.05; i++;
+          }else if(inMoon && !bite){
+            a[i*3] = x - 0.1; a[i*3+1] = y; a[i*3+2] = (rnd() - 0.5) * 0.22 * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / 0.56)); i++;
+          }
+        } return a; },
+      worlds(N, M){ const a = new Float32Array(N * 3);
+        for(let i = 0; i < N; i++){
+          const g = i < N * 0.36 ? 0 : i < N * 0.72 ? 1 : 2;
+          const u = rnd() * 2 - 1, t = rnd() * TAU, s = Math.sqrt(1 - u * u), R = 0.27 + (rnd() < 0.15 ? 0.08 * rnd() : 0);
+          if(g < 2){ a[i*3] = (g ? 0.78 : -0.78) + R * s * Math.cos(t); a[i*3+1] = R * u; a[i*3+2] = R * s * Math.sin(t); }
+          else{ a[i*3] = 0; a[i*3+1] = rnd() * 2 - 1; a[i*3+2] = rnd() * 2 - 1; }   // jitter for the stream, set on the GPU
+          M[i*4+2] = g === 0 ? 0 : g === 1 ? 1 : 0.5; M[i*4+3] = g;
+          if(g === 2) M[i*4+1] *= 0.8;
+        } return a; },
+      galaxy(N, M){ const a = new Float32Array(N * 3);
+        for(let i = 0; i < N; i++){
+          const arm = i % 3, r = Math.pow(rnd(), 0.65) * 1.25, ang = r * 3.6 + arm * TAU / 3 + (rnd() - 0.5) * (0.5 - r * 0.15);
+          const core = r < 0.18;
+          a[i*3] = Math.cos(ang) * r; a[i*3+2] = Math.sin(ang) * r; a[i*3+1] = (rnd() - 0.5) * (core ? 0.16 : 0.06);
+          M[i*4+2] = Math.min(1, r / 1.1);
+          if(core) M[i*4+1] *= 1.4;
+        } return a; },
+      lanterns(N, M){ const a = new Float32Array(N * 3), L = Math.min(90, Math.round(N * 0.02));
+        for(let i = 0; i < N; i++){
+          const lantern = i < L;
+          a[i*3] = (rnd() * 2 - 1) * (lantern ? 1.5 : 2.4);
+          a[i*3+1] = lantern ? rnd() * 3.2 - 1.6 : rnd() * 2.2 - 0.6;
+          a[i*3+2] = (rnd() * 2 - 1) * (lantern ? 1.2 : 0.4) - (lantern ? 0 : 1.6);
+          M[i*4+3] = lantern ? 0 : 1;
+          M[i*4+1] = lantern ? 13 + rnd() * 10 : 1 + rnd() * 1.6;
+          M[i*4+2] = lantern ? rnd() * 0.35 : 1;
+        } return a; },
+      fireflies(N, M){ const n = Math.min(N, 1400), a = new Float32Array(n * 3);
+        for(let i = 0; i < n; i++){
+          a[i*3] = (rnd() * 2 - 1) * 1.6; a[i*3+1] = (rnd() * 2 - 1) * 1.1; a[i*3+2] = (rnd() * 2 - 1) * 1.3;
+          M[i*4+1] = 3 + rnd() * 5; M[i*4+2] = rnd();
+        } return a; },
+      sea(N, M){ const cols = 140, rows = Math.max(20, Math.floor(N / cols)), n = cols * rows, a = new Float32Array(n * 3);
+        for(let r = 0; r < rows; r++) for(let c = 0; c < cols; c++){
+          const i = r * cols + c;
+          a[i*3] = (c / (cols - 1) * 2 - 1) * 2.6; a[i*3+1] = -0.42; a[i*3+2] = r / (rows - 1) * 4.2 - 1.4;
+          M[i*4+2] = c / (cols - 1); M[i*4+1] = 2.6 + rnd() * 1.2;
+        } return a; }
+    };
+
+    // Each scene: its shapes, how its points move (mode), colours and backdrop.
+    // c0/c1 are the two main colours; the accent, when there is one, sprinkles in as c2.
+    const PS = {
+      hearts:  { mode:0, shapes:["heart","infinity","rings","moon"], size:2.2, c0:[1,.36,.6], c1:[1,.72,.84],
+                 bg:[[.11,.02,.08],[.03,.01,.03]], glow:[.25,.04,.12], gp:[0,.05], tilt:.18 },
+      worlds:  { mode:1, shapes:["worlds"], size:2.3, c0:[.45,.78,1], c1:[1,.48,.72],
+                 bg:[[.04,.03,.1],[.01,.01,.03]], glow:[.12,.06,.2], gp:[0,0], tilt:.3 },
+      galaxy:  { mode:5, shapes:["galaxy"], size:2.0, c0:[1,.78,.92], c1:[.55,.5,1],
+                 bg:[[.05,.02,.08],[.01,.0,.02]], glow:[.2,.08,.22], gp:[0,0], tilt:.55 },
+      lanterns:{ mode:2, shapes:["lanterns"], size:1, c0:[1,.62,.26], c1:[1,.82,.5],
+                 bg:[[.03,.03,.1],[.08,.04,.1]], glow:[.3,.12,.04], gp:[0,-.5], tilt:.05 },
+      fireflies:{ mode:3, shapes:["fireflies"], size:1, c0:[.75,1,.35], c1:[1,.9,.45],
+                 bg:[[.02,.05,.04],[.0,.015,.01]], glow:[.04,.1,.06], gp:[0,-.3], tilt:.08 },
+      sea:     { mode:4, shapes:["sea"], size:1, c0:[.2,.95,.85], c1:[1,.45,.75],
+                 bg:[[.03,.02,.08],[.0,.03,.05]], glow:[.1,.05,.2], gp:[0,.35], tilt:-.32 }
+    };
+    const pcache = {};
+    function particleSet(name){
+      if(pcache[name]) return pcache[name];
+      const def = PS[name], N = innerWidth < 880 ? 4200 : 8000;
+      const M = new Float32Array(N * 4);
+      for(let i = 0; i < N; i++){ M[i*4] = rnd(); M[i*4+1] = def.size * (0.6 + rnd() * 0.9); M[i*4+2] = rnd(); M[i*4+3] = 0; }
+      const shapes = def.shapes.map(s => SHAPES[s](N, M));
+      const count = shapes[0].length / 3;
+      const bufs = shapes.map(arr => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; });
+      const mb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, mb); gl.bufferData(gl.ARRAY_BUFFER, M, gl.STATIC_DRAW);
+      return (pcache[name] = { def, bufs, mb, count });
+    }
+
+    // A note sent or arriving makes the scene pulse; scrolling the notes turns it.
+    let pulse = 0, pulseAt = 0, spin = 0, spinTo = 0;
+    const ping = () => { pulse = 1; pulseAt = performance.now(); if(gl && !raf) draw(performance.now()); };
+    // Scrolling swings the scene by how far you scrolled; it then settles back facing you.
+    const turn = (dv) => { spinTo = Math.max(-0.9, Math.min(0.9, spinTo + dv)); kick(); };
+
+    const sceneName = () => (cfg && cfg.scene && cfg.scene !== "desk" && (SRC[cfg.scene] || PS[cfg.scene])) ? cfg.scene : "desk";
 
     function size(){
-      const s = sceneName() !== "desk" ? 0.6 : (innerWidth < 880 ? 0.45 : 0.55);
+      const sc = sceneName();
+      const s = PS[sc] ? 0.75 : sc !== "desk" ? 0.6 : (innerWidth < 880 ? 0.45 : 0.55);
       const w = Math.max(2, Math.round(innerWidth * s)), hh = Math.max(2, Math.round(innerHeight * s));
       if(cv.width !== w || cv.height !== hh){ cv.width = w; cv.height = hh; }
       if(gl) gl.viewport(0, 0, w, hh);
     }
 
+    function drawQuad(p){
+      gl.disable(gl.BLEND);
+      gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.useProgram(p.prog);
+    }
+
+    function drawParticles(t, name){
+      const bg = program("pbg"), pts = program("pts");
+      if(!bg || !pts) return false;
+      const set = particleSet(name), d = set.def, sec = (t / 1000) % 10000, c = cfg.accent || [1, .45, .7];
+      // the backdrop
+      drawQuad(bg);
+      gl.uniform2f(bg.u.R, cv.width, cv.height);
+      gl.uniform3fv(bg.u.G0, d.bg[0]); gl.uniform3fv(bg.u.G1, d.bg[1]);
+      gl.uniform3fv(bg.u.GL, d.glow); gl.uniform2fv(bg.u.GP, d.gp);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // which two shapes, and how far between them (every 9 s, the last 30% is the flow)
+      let ia = 0, ib = 0, K = 0;
+      if(set.bufs.length > 1){
+        const cyc = sec / 9, f = cyc - Math.floor(cyc);
+        ia = Math.floor(cyc) % set.bufs.length; ib = (ia + 1) % set.bufs.length;
+        K = Math.min(1, Math.max(0, (f - 0.7) / 0.3));
+      }
+      // the heart beats while it is a heart; a note makes everything pulse
+      pulse = Math.max(0, 1 - (performance.now() - pulseAt) / 900);
+      let beat = 0;
+      if(d.mode === 0 && ia === 0 && K === 0){
+        const ph = (sec % 1.4) / 1.4;
+        beat = Math.exp(-Math.pow((ph - 0.06) / 0.035, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.22) / 0.04, 2));
+      }
+      spinTo *= 0.97;
+      spin += (spinTo - spin) * 0.08;
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      gl.useProgram(pts.prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, set.bufs[ia]); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, set.bufs[ib]); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, set.mb);       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+      const u = pts.u;
+      gl.uniform1f(u.T, sec); gl.uniform1f(u.K, K); gl.uniform1f(u.PU, Math.max(pulse, beat * 0.55));
+      const autoTurn = d.mode === 1 ? sec * 0.12 : d.mode === 4 ? 0 : Math.sin(sec * 0.13) * 0.35;
+      gl.uniform2f(u.RO, autoTurn + px * 0.35 + spin, d.tilt - py * 0.2);
+      gl.uniform1f(u.AS, cv.width / cv.height);
+      gl.uniform1f(u.PX, Math.min(cv.width, cv.height) / 150 * (innerWidth < 880 ? 1.5 : 1));
+      gl.uniform1f(u.MODE, d.mode);
+      gl.uniform3fv(u.C0, d.c0); gl.uniform3fv(u.C1, d.c1); gl.uniform3f(u.C2, c[0], c[1], c[2]);
+      gl.drawArrays(gl.POINTS, 0, set.count);
+      return true;
+    }
+
     function draw(t){
       if(!gl || !cfg) return;
-      const p = program(sceneName()) || program("desk");
+      const sc = sceneName();
+      if(PS[sc] && drawParticles(t, sc)) return;
+      const p = program(SRC[sc] ? sc : "desk") || program("desk");
       if(!p) return;
-      gl.useProgram(p.prog);
+      drawQuad(p);
       const u = p.u, m = MAT[cfg.desk] || MAT.walnut, c = cfg.accent || [1, .45, .7];
       gl.uniform2f(u.R, cv.width, cv.height);
       gl.uniform1f(u.T, (t / 1000) % 1000);
@@ -6755,7 +6986,7 @@
     });
     // A new chat accent recolours the scene without rebuilding anything.
     const setAccent = (rgb) => { if(cfg){ cfg.accent = rgb; if(gl && !raf) draw(performance.now()); } };
-    return { configure, kick, setAccent, redraw:() => { if(gl && cfg){ draw(performance.now()); tilt(); } } };
+    return { configure, kick, setAccent, ping, turn, redraw:() => { if(gl && cfg){ draw(performance.now()); tilt(); } } };
   })();
 
   // ===========================================================================
@@ -6840,6 +7071,20 @@
     }
     desk.kick();
   }).observe(el("app"), { attributes:true, attributeFilter:["class"] });
+
+  // A note sent or arriving makes a 3D scene pulse; scrolling the notes turns it.
+  new MutationObserver((list) => {
+    if(!notesCol) return;
+    for(const m of list) for(const n of m.addedNodes){
+      if(n.classList && n.classList.contains("brow")){ desk.ping(); return; }
+    }
+  }).observe(el("log"), { childList:true });
+  let lastLogTop = 0;
+  el("log").addEventListener("scroll", () => {
+    const st = el("log").scrollTop;
+    desk.turn((st - lastLogTop) * 0.003);
+    lastLogTop = st;
+  }, { passive:true });
 
   document.addEventListener("keydown", (e) => {
     if(e.key !== "Escape") return;
