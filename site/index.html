@@ -3047,6 +3047,8 @@
       // a typing flag every 3 would otherwise rebuild the entire message list for
       // nothing, so a snapshot that touched no actual note is dropped here.
       if(!firstSnap){
+        // Erased from the other phone: close here too, instead of on the next open.
+        if(snap.docChanges().some(c => c.type === "removed" && c.doc.id === "__meta")){ checkFresh(); return; }
         const touchedNote = snap.docChanges().some(c => {
           const d = c.doc.data();
           return !!(d && d.iv && d.ct);
